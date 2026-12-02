@@ -33,7 +33,14 @@ class JourneyPlanner:
             try:
                 # Optimized low-memory read: downcast types to prevent Render 512MB container OOM
                 cols = ["route_id", "direction_id", "day_type", "half_hour", "seg", "level", "confidence"]
-                c_df = pd.read_parquet(cpath, columns=cols)
+                import pyarrow.parquet as pq
+                # Decode repetitive strings as dictionaries before pandas ever
+                # materializes them. Casting after a full string read is too late
+                # to prevent a startup memory spike on Linux.
+                table = pq.read_table(cpath, columns=cols,
+                    read_dictionary=["route_id", "day_type", "level", "confidence"], use_threads=False)
+                c_df = table.to_pandas(ignore_metadata=True)
+                del table
                 for col in ["route_id", "day_type", "level", "confidence"]:
                     c_df[col] = c_df[col].astype("category")
                 c_df["direction_id"] = c_df["direction_id"].astype("int8")
