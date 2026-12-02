@@ -203,11 +203,18 @@ class JourneyPlanner:
         if self.crowd is None:
             return [], "unknown", "low"
         if getattr(self, "_crowd_source", None) is not self.crowd:
-            self._crowd_rows = self.crowd.groupby(
-                ["route_id", "direction_id"], observed=True, sort=False).indices
+            self._crowd_rows = {}
             self._crowd_source = self.crowd
-        positions = self._crowd_rows.get((str(route_id), int(direction)))
-        if positions is None:
+        route_key = (str(route_id), int(direction))
+        if route_key not in self._crowd_rows:
+            # Index only requested routes. A global pandas groupby allocates
+            # large factorization workspaces even for a one-route journey.
+            import numpy as np
+            mask = ((self.crowd.route_id == route_key[0]) &
+                    (self.crowd.direction_id == route_key[1]))
+            self._crowd_rows[route_key] = np.flatnonzero(mask.to_numpy())
+        positions = self._crowd_rows[route_key]
+        if not len(positions):
             return [], "unknown", "low"
         g = self.crowd.iloc[positions]
         g = g[(g.day_type == day) & (g.half_hour == half_hour)]
