@@ -232,6 +232,14 @@
               <!-- Date/Time and Priority options stack -->
               <div class="planner-options-stack">
                 <div class="planner-field-block">
+                  <label for="journey-engine" class="planner-field-label">JOURNEY PLANNER</label>
+                  <select id="journey-engine" class="planner-priority-select">
+                    <option value="local" selected>Crowding-aware planner</option>
+                    <option value="transportstack">Transport Stack bus planner</option>
+                  </select>
+                  <p id="journey-engine-note" hidden>Provider routes use their own walking and interchange choices. Historical crowding ranking is available with the crowding-aware planner.</p>
+                </div>
+                <div class="planner-field-block">
                   <div class="planner-block-header">
                     <label for="rider-departure" class="planner-field-label">🕒 DEPARTURE TIME</label>
                     <button type="button" id="btn-leave-now" class="btn-time-shortcut">⚡ Leave Now</button>
@@ -458,6 +466,11 @@
       </div>
     </div>
     <div class="station-explorer-body">
+      <div class="station-section-heading">
+        <span>BUS ARRIVAL ESTIMATES</span>
+        <button type="button" id="station-eta-refresh" class="btn-text-clear">Refresh</button>
+      </div>
+      <div id="station-etas-container" class="station-departures-container" aria-live="polite"></div>
       <div class="station-section-heading">
         <span>SCHEDULED BUSES & ROUTES</span>
       </div>

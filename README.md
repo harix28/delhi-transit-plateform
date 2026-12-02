@@ -33,6 +33,7 @@ Demo fixtures contain 20 stops, eight illustrative routes in both directions and
 - Fastest or comfortable ranking among searched candidates; no global-optimum guarantee.
 - Historical segment crowding, with explicit unknown stretches, coverage and sample confidence.
 - Real GPS positions when provider access is configured. Browser checks every two seconds; shared upstream checks default to ten seconds. Marker animation does not increase GPS precision.
+- Approved Transport Stack ETA predictions in stop explorer, separate from the timetable; stale data is excluded. A separate optional provider bus planner is available through the planner selector. Its static results are labelled timetable estimates and do not carry local crowding scores.
 - No fabricated departures. If a timetable exists but has no matching service, the planner returns no journey. Without a timetable, journey timing is labelled estimated.
 - Straight-line walking, heuristic ticket-trip grouping, uniform stop-time offsets, assumed capacity and unvalidated real-data uplift remain limitations.
 
@@ -59,6 +60,8 @@ Unit/API tests verify software behavior, not predictive accuracy on real buses.
 - `/crowding/top`: historical load diagnostics.
 - `/vehicles`: real GPS availability, timestamps and positions; conditional requests supported.
 - `/transit/stops/{stop_id}/departures`: timetable departures, not live traffic ETAs.
+- `/transit/stops/{stop_id}/etas` and `/transit/vehicles/{vehicle_id}/etas`: approved provider arrival estimates, with availability/freshness information.
+- `/transportstack/journeys`: optional provider itineraries for today; requires its separately approved key.
 - `/docs`: interactive API documentation.
 
 Times without offsets are interpreted as Asia/Kolkata. Raw route IDs and public route codes are distinct; use `code:729` for an explicitly public code where IDs could collide.

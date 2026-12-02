@@ -24,6 +24,8 @@ The frontend and FastAPI backend run as **one Python web service**. Open the ser
 | Variable | When needed |
 | --- | --- |
 | `TRANSPORTSTACK_API_KEY` | Real bus GPS feed; without it the map reports GPS unavailable |
+| `TRANSPORTSTACK_ETA_API_KEY` | Approved ETA Calculator service; sent only from the backend in `x-api-key` |
+| `TRANSPORTSTACK_JOURNEY_API_KEY` | Separately approved journey-planner service; enables the optional provider planner |
 | `TRANSPORTSTACK_VEHICLE_URL` | Optional provider-approved feed URL; the documented default is built in |
 | `SUPABASE_URL` | Optional verified rider accounts |
 | `SUPABASE_PUBLISHABLE_KEY` | Optional verified rider accounts; use the publishable key, never a service-role key |
@@ -81,3 +83,37 @@ docker run --rm -p 8000:8000 --env-file .env delhi-transit
 Live-map responsiveness: the browser checks every 2 seconds using conditional requests, and the shared backend checks the provider every 10 seconds by default (`TRANSIT_FEED_REFRESH_SECONDS`, minimum 5; adjust to your provider quota). Unchanged responses return HTTP 304. Markers ease to newly reported coordinates over 700 ms and never extrapolate beyond confirmed GPS samples. This does not provide millisecond GPS measurements; accuracy and freshness depend on the provider and vehicle timestamps.
 
 Before deployment, run `python scripts/check_runtime.py` with the real dataset selected. `/readyz` requires crowding and a queryable timetable for real data; `/livez` checks only process liveness. A bounded journey workload is available through `scripts/smoke_test.py`. See [phases 2–4](output/PHASES_2_TO_4.md) for usage and verification limits. Docker, Render and CI use the pinned `requirements.lock` file.
+
+## Approved ETA and journey services
+
+The provider clients call only the documented HTTPS Transport Stack backend and
+do not follow redirects with credentials. The three service credentials are
+separate: GPS, ETA and journey planning. An ETA/journey approval does not configure
+GPS access. Keep values in local `.env` or the host's secret environment settings;
+never put them into frontend code or Git.
+
+- `/transit/stops/{stop_id}/etas` exposes normalized stop-arrival predictions.
+- `/transit/vehicles/{vehicle_id}/etas` exposes normalized upcoming-stop predictions.
+- `/transportstack/journeys?from=...&to=...` uses the separate provider planner.
+
+Stop explorer shows predictions and scheduled departures in separate sections.
+Predictions refresh every 30 seconds while the sheet is open and visible. The
+server caches successful provider snapshots for 20 seconds, bounds the cache,
+limits concurrent upstream requests and times out requests after eight seconds.
+Unknown freshness is labelled; positions older than five minutes and stop
+snapshots older than two minutes are excluded. Cached minute estimates count down
+from the original snapshot, rather than restarting on every browser request.
+
+The planner's new selector keeps the crowding-aware planner as the default. The
+optional Transport Stack planner uses provider walking/interchange choices, so
+local walk limits, transfer limits and historical-crowding ranking controls are
+disabled for that selection. The documented provider request accepts only a time
+of day; dates other than today return `unsupported_date` without an upstream call.
+Static provider responses are labelled timetable estimates. Provider itineraries
+do not acquire local crowding scores. No-route/error responses offer a return to
+the local planner. Synthetic demos never request live provider data.
+
+Provider errors and failed authentication produce explicit unavailable responses;
+raw upstream errors and credentials are not relayed to the browser. The initial
+live validation saw both a temporary journey-service HTTP 503 and a later valid
+v2 itinerary response, so upstream availability can vary.

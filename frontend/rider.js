@@ -1268,6 +1268,105 @@ async function drawFullRouteOnMap(routeId, routeName, activeBus) {
 }
 window.drawFullRouteOnMap = drawFullRouteOnMap;
 
+function renderProviderJourneys(host, result) {
+  host.replaceChildren();
+  if (!result.available || !result.journeys?.length) {
+    const message = result.reason === 'unsupported_date'
+      ? 'The provider planner supports today only. Use the crowding-aware planner for another date.'
+      : 'The provider has no routes available right now. You can use the crowding-aware planner.';
+    host.append(element('p', message));
+    const retry = element('button', 'Use crowding-aware planner'); retry.type = 'button';
+    retry.className = 'search-button';
+    retry.onclick = () => { $('journey-engine').value = 'local'; updateJourneyEngine(); $('find-bus-btn').click(); };
+    host.append(retry);
+    return;
+  }
+  result.journeys.forEach(journey => {
+    const card = element('article', ''); card.className = 'smart-journey-card';
+    card.append(element('h3', `Transport Stack · ${Math.round(journey.total_min)} min`));
+    journey.legs.forEach(leg => {
+      const first = leg.stops[0]?.name || 'Boarding point';
+      const last = leg.stops[leg.stops.length - 1]?.name || 'Alighting point';
+      const route = leg.mode === 'walk' ? 'Walk' : leg.routes.map(formatRoute).join(' / ') || leg.mode;
+      const row = element('div', ''); row.className = 'smart-leg-item';
+      row.append(element('strong', `${route} · ${Math.round(leg.minutes)} min`),
+        element('p', `${first} → ${last}`));
+      card.append(row);
+    });
+    card.append(element('p', `${journey.time_basis}${journey.reach_by ? ` · arrive by ${journey.reach_by} IST` : ''}`),
+      element('small', 'Provider itinerary · historical crowding has not been scored for these legs.'));
+    host.append(card);
+  });
+}
+
+function updateJourneyEngine() {
+  const provider = $('journey-engine')?.value === 'transportstack';
+  for (const id of ['journey-priority', 'journey-walk', 'journey-transfers']) {
+    if ($(id)) $(id).disabled = provider;
+  }
+  if ($('journey-engine-note')) $('journey-engine-note').hidden = !provider;
+}
+$('journey-engine')?.addEventListener('change', updateJourneyEngine);
+
+let stationEtaTimer = null;
+let stationRequest = 0;
+let stationEtaRequest = 0;
+let currentEtaStop = null;
+
+function renderEtaRows(host, result) {
+  host.replaceChildren();
+  if (!result.available) {
+    const reasons = {
+      not_configured: 'Arrival predictions are not configured. Timetable times are shown separately.',
+      access_denied: 'Arrival service access is unavailable. Timetable times are shown separately.',
+      synthetic_dataset: 'Live arrival predictions are disabled for the synthetic demo.',
+      stale: 'The arrival feed is out of date. Timetable times are shown separately.'
+    };
+    host.append(element('p', reasons[result.reason] || 'Arrival predictions are temporarily unavailable. Timetable times are shown separately.'));
+    return;
+  }
+  if (!result.predictions?.length) {
+    host.append(element('p', 'No fresh arrival predictions for this stop. This does not mean there are no buses.'));
+    return;
+  }
+  host.append(element('p', 'Transport Stack predictions · refreshes every 30 seconds · arrivals may change'));
+  for (const prediction of result.predictions.slice(0, 12)) {
+    const row = element('div', ''); row.className = 'station-bus-row';
+    const info = element('div', ''); info.className = 'station-bus-info';
+    const badge = element('div', formatRoute(prediction.route) || 'Bus'); badge.className = 'station-bus-badge';
+    const timing = element('div', ''); timing.className = 'station-bus-timing';
+    const clock = new Intl.DateTimeFormat('en-IN', {timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(prediction.arrival_time));
+    timing.append(element('strong', prediction.minutes < 1 ? 'Due now' : `In ${Math.ceil(prediction.minutes)} min`),
+      element('small', `${clock} IST · ${prediction.vehicle_id}`),
+      element('small', prediction.freshness === 'fresh' ? 'Provider prediction' : 'Provider prediction · freshness not supplied'));
+    info.append(badge, timing); row.append(info); host.append(row);
+  }
+}
+
+async function refreshStationEtas(stopId, requestId) {
+  clearTimeout(stationEtaTimer);
+  const refreshId = ++stationEtaRequest;
+  const sheet = $('station-explorer-sheet');
+  const host = $('station-etas-container');
+  if (!host || sheet?.hidden || requestId !== stationRequest) return;
+  if (!document.hidden) {
+    try {
+      const result = await get('/transit/stops/' + encodeURIComponent(stopId) + '/etas');
+      if (requestId !== stationRequest || refreshId !== stationEtaRequest || sheet.hidden) return;
+      renderEtaRows(host, result);
+    } catch (_) {
+      if (requestId === stationRequest && refreshId === stationEtaRequest && !sheet.hidden) host.replaceChildren(element('p', 'Arrival predictions are temporarily unavailable.'));
+    }
+  }
+  if (requestId === stationRequest && refreshId === stationEtaRequest && !sheet.hidden) {
+    stationEtaTimer = setTimeout(() => refreshStationEtas(stopId, requestId), 30000);
+  }
+}
+
+$('station-eta-refresh')?.addEventListener('click', () => {
+  if (currentEtaStop !== null) refreshStationEtas(currentEtaStop, stationRequest);
+});
+
 async function openStationExplorer(stopId, stopName, distLabel) {
   const sheet = $('station-explorer-sheet');
   if (!sheet) return;
@@ -1279,10 +1378,14 @@ async function openStationExplorer(stopId, stopName, distLabel) {
     container.innerHTML = '<div class="station-loading-spinner">Loading station buses & routes…</div>';
   }
   sheet.hidden = false;
+  const requestId = ++stationRequest;
+  currentEtaStop = stopId;
+  $('station-etas-container')?.replaceChildren(element('p', 'Checking arrival predictions…'));
+  refreshStationEtas(stopId, requestId);
 
   try {
     const res = await get('/transit/stops/' + encodeURIComponent(stopId) + '/departures');
-    if (!container) return;
+    if (!container || requestId !== stationRequest || sheet.hidden) return;
     container.replaceChildren();
 
     if (!res.departures || !res.departures.length) {
@@ -1324,8 +1427,8 @@ async function openStationExplorer(stopId, stopName, distLabel) {
       container.append(row);
     });
   } catch (err) {
-    if (container) {
-      container.innerHTML = `<div class="station-empty-msg">Could not load timetable: ${err.message}</div>`;
+    if (container && requestId === stationRequest && !sheet.hidden) {
+      container.replaceChildren(element('p', 'Could not load timetable.'));
     }
   }
 }
@@ -1333,6 +1436,8 @@ async function openStationExplorer(stopId, stopName, distLabel) {
 const closeStationExplorerBtn = $('btn-close-station-explorer');
 if (closeStationExplorerBtn) {
   closeStationExplorerBtn.onclick = () => {
+    clearTimeout(stationEtaTimer);
+    ++stationRequest;
     const sheet = $('station-explorer-sheet');
     if (sheet) sheet.hidden = true;
   };
@@ -2005,6 +2110,12 @@ planButton.onclick = async () => {
   planButton.disabled = true; journeyOutput.textContent = 'Finding smart bus journeys…';
   try {
     const priorityVal = $('journey-priority')?.value || priority?.value || 'fastest';
+    if ($('journey-engine')?.value === 'transportstack') {
+      const data = await get('/transportstack/journeys?' + new URLSearchParams({from:origin, to:dest,
+        ...($('rider-departure').value ? {depart:$('rider-departure').value} : {})}));
+      renderProviderJourneys(journeyOutput, data);
+      return;
+    }
       const d = await get('/journeys?' + new URLSearchParams({ from: origin, to: dest, mode: priorityVal,
         max_walk_m: $('journey-walk')?.value || '800', max_transfers: $('journey-transfers')?.value || '1',
         ...($('rider-departure').value ? { depart: $('rider-departure').value } : {}) }));

@@ -295,6 +295,46 @@ def evaluation():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+@app.get("/transit/stops/{stop_id}/etas")
+def stop_etas(stop_id: str):
+    p = ready()
+    if not p.stops.stop_id.astype(str).eq(stop_id).any():
+        raise HTTPException(404, "Unknown stop")
+    if cfg.get("synthetic", False):
+        return {"available": False, "reason": "synthetic_dataset", "source": "Transport Stack ETA",
+                "synthetic": True, "predictions": []}
+    from src.provider import get_etas
+    return get_etas(stop_id)
+
+
+@app.get("/transit/vehicles/{vehicle_id}/etas")
+def vehicle_etas(vehicle_id: str):
+    if not 1 <= len(vehicle_id) <= 80 or not vehicle_id.replace("-", "").isalnum():
+        raise HTTPException(400, "Invalid vehicle identifier")
+    if cfg.get("synthetic", False):
+        return {"available": False, "reason": "synthetic_dataset", "source": "Transport Stack ETA",
+                "synthetic": True, "predictions": []}
+    from src.provider import get_etas
+    return get_etas(vehicle_id, vehicle=True)
+
+
+@app.get("/transportstack/journeys")
+def provider_journeys(from_: str = Query(..., alias="from", min_length=1, max_length=200),
+                      to: str = Query(..., min_length=1, max_length=200), depart: datetime | None = None,
+                      mode: Literal["bus", "metro", "ncrtc", "multi"] = "bus"):
+    p = ready()
+    if cfg.get("synthetic", False):
+        return {"available": False, "reason": "synthetic_dataset", "journeys": [], "synthetic": True}
+    try:
+        origin, dest = p.resolve(from_), p.resolve(to)
+    except ValueError as exc:
+        raise HTTPException(400, str(exc))
+    depart = depart or datetime.now(IST)
+    depart = depart.replace(tzinfo=IST) if depart.tzinfo is None else depart.astimezone(IST)
+    from src.provider import get_journey
+    return get_journey(origin, dest, depart, mode)
+
+
 @app.get("/transit/stops/{stop_id}/departures")
 def scheduled_departures(stop_id: str):
     p = ready()

@@ -198,3 +198,20 @@ def test_crowding_uses_selected_route_time_and_reports_coverage(client):
     assert empty["coverage"] == 0
     assert empty["crowding"] == "unknown"
     assert all(s["level"] == "unknown" for s in empty["segments"])
+
+
+def test_provider_routes_never_mix_live_data_into_a_synthetic_dataset(client):
+    assert client.get("/transit/stops/A/etas").json()["reason"] == "synthetic_dataset"
+    assert client.get("/transit/stops/unknown/etas").status_code == 404
+    assert client.get("/transit/vehicles/BUS1/etas").json()["reason"] == "synthetic_dataset"
+    assert client.get("/transit/vehicles/bad%20id/etas").status_code == 400
+    assert client.get("/transportstack/journeys",params={"from":"Alpha","to":"Charlie"}).json()["reason"] == "synthetic_dataset"
+
+
+def test_real_dataset_can_request_etas_without_changing_timetable_responses(client, monkeypatch):
+    from src import provider
+    main.cfg["synthetic"] = False
+    monkeypatch.setattr(provider,"get_etas",lambda identifier,**kwargs: {
+        "available":True,"source":"Transport Stack ETA","predictions":[{"vehicle_id":"BUS1","minutes":3}]})
+    assert client.get("/transit/stops/A/etas").json()["predictions"][0]["minutes"] == 3
+    assert client.get("/transit/stops/A/departures").json()["source"] == "Timetable unavailable"
