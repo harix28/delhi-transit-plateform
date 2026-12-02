@@ -31,6 +31,7 @@ def build_schedule(cfg=None):
             con.execute("CREATE INDEX times_stop ON times(stop_id, departure_time)")
             con.execute("CREATE INDEX times_trip ON times(trip_id, stop_id, stop_sequence)")
             con.execute("CREATE INDEX trips_id ON trips(trip_id)")
+            con.execute("CREATE INDEX trips_route ON trips(route_id, service_id, trip_id)")
             if (base / "calendar_dates.txt").exists():
                 pd.read_csv(base / "calendar_dates.txt", dtype=str).to_sql("calendar_dates", con, if_exists="replace", index=False)
         temp.replace(out)

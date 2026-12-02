@@ -13,9 +13,9 @@ The frontend and FastAPI backend run as **one Python web service**. Open the ser
 | --- | --- |
 | Service type | Web Service |
 | Runtime | Python 3 |
-| Build command | `pip install -r requirements.txt && python scripts/prepare_deploy.py` |
+| Build command | `pip install -r requirements.lock && python scripts/prepare_deploy.py` |
 | Start command | `python -m uvicorn src.api.main:app --host 0.0.0.0 --port $PORT --workers 1` |
-| Health check path | `/health` |
+| Health check path | `/readyz` |
 | `PYTHON_VERSION` | `3.12.14` |
 | `TRANSIT_CONFIG` | `config.yaml` |
 
@@ -59,7 +59,7 @@ The included `Dockerfile` restores the same timetable during image build. The `.
 
 On Railway: create a project from GitHub, select this repository, let it detect the Dockerfile, add the environment variables above, and use **Settings > Networking > Generate Domain**. Set `APP_ORIGIN` to that domain for accounts. See [Railway's FastAPI guide](https://railway.com/guides/fastapi).
 
-For another container host, expose its assigned `PORT`; the image defaults to 8000. Set the health path to `/health`. Build and test locally if Docker is installed:
+For another container host, expose its assigned `PORT`; the image defaults to 8000. Set the health path to `/readyz`. Build and test locally if Docker is installed:
 
 ```text
 docker build -t delhi-transit .
@@ -79,3 +79,5 @@ docker run --rm -p 8000:8000 --env-file .env delhi-transit
 
 
 Live-map responsiveness: the browser checks every 2 seconds using conditional requests, and the shared backend checks the provider every 10 seconds by default (`TRANSIT_FEED_REFRESH_SECONDS`, minimum 5; adjust to your provider quota). Unchanged responses return HTTP 304. Markers ease to newly reported coordinates over 700 ms and never extrapolate beyond confirmed GPS samples. This does not provide millisecond GPS measurements; accuracy and freshness depend on the provider and vehicle timestamps.
+
+Before deployment, run `python scripts/check_runtime.py` with the real dataset selected. `/readyz` requires crowding and a queryable timetable for real data; `/livez` checks only process liveness. A bounded journey workload is available through `scripts/smoke_test.py`. See [phases 2–4](output/PHASES_2_TO_4.md) for usage and verification limits. Docker, Render and CI use the pinned `requirements.lock` file.

@@ -2,13 +2,17 @@
 
 A working **Phase 1 / Problem 2 research prototype** for Transport Stack Hackathon 2026. It combines historical ticket-derived crowding estimates, GTFS journey planning and a separate live GPS map. Crowding estimates are uncalibrated historical estimates, not live passenger counts or seat guarantees.
 
+The [phases 2–4 implementation](output/PHASES_2_TO_4.md) adds walking and connection controls, timetable-feasible routing alternatives, independent passenger-count validation tooling, readiness probes, pinned deployment dependencies and CI checks.
+
+Timetable routing also respects available direction metadata, compares destination arrival times, and preserves full arrival precision for transfer buffers. Journey results include selected trip IDs and scheduled arrival timestamps; departure boards still show the next departure.
+
 ## Run locally on Windows
 
 From this repository folder, create a Python 3.12 virtual environment and install dependencies if needed:
 
 ```powershell
 python -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock
 .\start.ps1 -RealData
 ```
 
@@ -49,7 +53,8 @@ Unit/API tests verify software behavior, not predictive accuracy on real buses.
 ## API
 
 - `/health`: readiness, selected dataset and timetable/speed-data availability.
-- `/journeys?from=...&to=...&depart=...&mode=fastest`: bus journey candidates.
+- `/livez`: process liveness. `/readyz`: required data readiness, with HTTP 503 for incomplete real datasets.
+- `/journeys?from=...&to=...&depart=...&mode=fastest&max_walk_m=400&max_transfers=0`: bus journey candidates with walking/connection constraints.
 - `/crowding/route/{route}?depart=...`: exact route/direction historical crowding and coverage; optional `direction`, `day_type`, `half_hour` filters.
 - `/crowding/top`: historical load diagnostics.
 - `/vehicles`: real GPS availability, timestamps and positions; conditional requests supported.

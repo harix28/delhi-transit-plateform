@@ -121,6 +121,25 @@ def test_no_scheduled_service_is_not_replaced_by_estimates(client):
     assert client.get("/transit/stops/A/departures").json()["departures"] == []
 
 
+def test_journeys_use_arrival_order_but_departure_boards_use_departure_order(client):
+    calls = []
+    class Timetable:
+        def next_trip(self, route, board, alight, depart, walk, direction=None, prefer_arrival=False):
+            calls.append((direction, prefer_arrival))
+            return {"wait": 5, "ride": 10, "trip_id": "selected-trip",
+                    "departure": "2026-11-20T08:05:00+05:30",
+                    "arrival": "2026-11-20T08:15:00+05:30"}
+    main.planner.schedule = Timetable()
+    option = query(client, max_transfers=0).json()["options"][0]
+    assert option["trip_id"] == "selected-trip"
+    assert option["scheduled_arrival"] == "2026-11-20T08:15:00+05:30"
+    assert option["arrival"] == option["scheduled_arrival"]
+    assert all(direction == 0 and arrival_first for direction, arrival_first in calls)
+    calls.clear()
+    assert client.get("/transit/stops/A/departures").status_code == 200
+    assert calls and all(direction == 0 and not arrival_first for direction, arrival_first in calls)
+
+
 def test_departures_without_timetable_and_unknown_stop(client):
     result = client.get("/transit/stops/A/departures").json()
     assert result["available"] is False
@@ -130,6 +149,25 @@ def test_departures_without_timetable_and_unknown_stop(client):
 
 def test_out_of_coverage_origin_has_no_journey(client):
     assert query(client, **{"from": "0,0"}).json()["options"] == []
+
+
+def test_journey_constraints_are_validated_and_limit_access_walking(client):
+    assert query(client, max_walk_m=801).status_code == 422
+    assert query(client, max_walk_m=-1).status_code == 422
+    assert query(client, max_transfers=2).status_code == 422
+    # Origin is about 111 m north of Alpha, outside the requested 100 m.
+    assert query(client, **{"from": "28.601,77.2", "max_walk_m": 100}).json()["options"] == []
+    data = query(client, **{"from": "28.601,77.2", "max_walk_m": 200, "max_transfers": 0}).json()
+    assert data["options"]
+    assert data["constraints"] == {"max_walk_m": 200, "max_transfers": 0}
+    assert all(option["transfers"] == 0 for option in data["options"])
+
+
+def test_liveness_survives_missing_data_and_readiness_detects_missing_crowding(client):
+    assert client.get("/readyz").status_code == 200
+    main.planner.crowd = None
+    assert client.get("/readyz").status_code == 503
+    assert client.get("/livez").status_code == 200
 
 
 def test_live_feed_conditional_requests(client, monkeypatch):

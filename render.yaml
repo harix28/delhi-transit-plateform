@@ -3,9 +3,9 @@ services:
     name: delhi-transit-platform
     runtime: python
     plan: free
-    buildCommand: pip install -r requirements.txt && python scripts/prepare_deploy.py
+    buildCommand: pip install -r requirements.lock && python scripts/prepare_deploy.py
     startCommand: python -m uvicorn src.api.main:app --host 0.0.0.0 --port $PORT --workers 1
-    healthCheckPath: /health
+    healthCheckPath: /readyz
     envVars:
       - key: TRANSIT_CONFIG
         value: config.yaml

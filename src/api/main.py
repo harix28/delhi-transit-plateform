@@ -35,6 +35,19 @@ app.include_router(auth_router)
 origins = os.getenv("CORS_ORIGINS", "http://localhost:5500,http://127.0.0.1:5500").split(",")
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET"], allow_headers=["*"])
 
+@app.get("/livez")
+def liveness():
+    return {"status": "alive"}
+
+
+@app.get("/readyz")
+def readiness(response: Response):
+    from src.readiness import runtime_checks
+    result = runtime_checks(planner, cfg)
+    if not result["ready"]:
+        response.status_code = 503
+    return result
+
 def init_planner():
     """Load exactly the selected dataset; failures remain visible to health checks."""
     global planner, startup_error
@@ -92,7 +105,9 @@ def network():
 def journeys(from_: str = Query(..., alias="from", min_length=1, max_length=200),
              to: str = Query(..., min_length=1, max_length=200), depart: datetime | None = None,
              mode: Literal["fastest", "comfortable"] = "fastest",
-             max_options: int = Query(5, ge=1, le=10)):
+             max_options: int = Query(5, ge=1, le=10),
+             max_walk_m: int = Query(800, ge=0, le=800),
+             max_transfers: int = Query(1, ge=0, le=1)):
     p = ready()
     depart = depart or datetime.now(IST)
     depart = depart.replace(tzinfo=IST) if depart.tzinfo is None else depart.astimezone(IST)
@@ -101,13 +116,16 @@ def journeys(from_: str = Query(..., alias="from", min_length=1, max_length=200)
     except ValueError as exc:
         raise HTTPException(400, str(exc))
     num_opts = int(getattr(max_options, "default", 5)) if not isinstance(max_options, int) else int(max_options)
-    raw_options = p.plan_with_transfer(origin, dest, depart, mode, num_opts)
+    raw_options = p.plan_with_transfer(origin, dest, depart, mode, num_opts,
+                                       max_walk_m=max_walk_m, max_transfers=max_transfers)
     for opt in raw_options:
         opt["route"] = clean_route_name(opt.get("route", ""))
         if "legs" in opt:
             for leg in opt["legs"]:
                 leg["route"] = clean_route_name(leg.get("route", ""))
     return {"depart": depart.isoformat(), "mode": mode, "synthetic": cfg.get("synthetic", False),
+            "constraints": {"max_walk_m": min(max_walk_m, cfg["journey"]["walk_max_m"]),
+                            "max_transfers": max_transfers},
             "origin": {"lat": origin[0], "lon": origin[1]},
             "destination": {"lat": dest[0], "lon": dest[1]},
             "options": raw_options}
@@ -292,7 +310,8 @@ def scheduled_departures(stop_id: str):
                     & (p.rs.seq > row.seq)].sort_values("seq")
         if tail.empty:
             continue
-        trip = p.schedule.next_trip(row.route_id, stop_id, tail.iloc[0].stop_id, now, 0)
+        trip = p.schedule.next_trip(row.route_id, stop_id, tail.iloc[0].stop_id, now, 0,
+                                    direction=int(row.direction_id))
         if trip:
             results.append({"route": row.route_short, "route_id": str(row.route_id),
                             "departure": trip["departure"], "minutes": round(trip["wait"], 1)})

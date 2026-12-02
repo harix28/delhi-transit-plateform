@@ -1,0 +1,23 @@
+name: Transit checks
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      TRANSIT_CONFIG: config.demo.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: pip install -r requirements.lock
+      - run: python scripts/create_demo.py
+      - run: python -m pytest -q
+      - run: node --test tests/vehicle-motion.test.cjs
+      - run: node --check frontend/rider.js
+      - run: python scripts/check_runtime.py

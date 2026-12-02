@@ -5,6 +5,10 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 .env
+data/demo/
+outputs/independent_validation.json
+outputs/smoke*.json
+output/phase234-qa/
 
 # Large Raw Ticket & GPS archives (Download from Transport Stack separately)
 data/raw/tickets/

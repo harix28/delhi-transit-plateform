@@ -20,6 +20,7 @@ def test_timetable_bundle_roundtrip_and_checksum(tmp_path, monkeypatch):
     with closing(sqlite3.connect(db)) as con:
         assert con.execute("SELECT trip_id FROM times").fetchone()[0] == "t"
         assert con.execute("SELECT 1 FROM sqlite_master WHERE name='times_stop'").fetchone()
+        assert con.execute("SELECT 1 FROM sqlite_master WHERE name='trips_route'").fetchone()
     archive = tmp_path / "data/deploy/schedule.sqlite.gz"
     with archive.open("ab") as stream:
         stream.write(b"bad")

@@ -1,4 +1,5 @@
 from datetime import datetime, timedelta
+from functools import lru_cache
 from pathlib import Path
 import re
 
@@ -11,11 +12,7 @@ CONF_RANK = {"low": 0, "medium": 1, "high": 2}
 
 
 class JourneyPlanner:
-    """Direct-route bus planner using learned speeds and crowding.
-
-    TODO: add one-transfer search (join two legs at nearby stops).
-    TODO: replace the fixed wait time with headways from GTFS.
-    """
+    """Bounded direct and one-transfer search with timetable feasibility checks."""
 
     def __init__(self, processed_dir, cfg):
         d = Path(processed_dir)
@@ -199,7 +196,12 @@ class JourneyPlanner:
         if self.crowd is None:
             return [], "unknown", "low"
         try:
-            g = self.crowd.loc[[(route_id, direction, day, half_hour)]]
+            # Exact lookup avoids rebuilding categorical MultiIndex levels for
+            # every leg. The table is already sorted when loaded.
+            location = self.crowd.index.get_loc((route_id, direction, day, half_hour))
+            g = self.crowd.iloc[location]
+            if isinstance(g, pd.Series):
+                g = g.to_frame().T
         except KeyError:
             return [], "unknown", "low"
         by_seg = {int(r.seg): (r.level, r.confidence) for r in g.itertuples()}
@@ -233,8 +235,12 @@ class JourneyPlanner:
         if c.empty:
             return []
         c["walk_total"] = c["walk_m_b"] + c["walk_m_a"]
-        c = c.sort_values("walk_total").drop_duplicates(["route_id", "direction_id"])
-        c = c.head(j["max_candidate_routes"])
+        c = c.sort_values("walk_total")
+        route_keys = c[["route_id", "direction_id"]].drop_duplicates().head(j["max_candidate_routes"])
+        c = c.merge(route_keys, on=["route_id", "direction_id"])
+        # Check alternatives before choosing a boarding/alighting pair: the
+        # closest stop may have no service while another nearby stop does.
+        c = c.groupby(["route_id", "direction_id"], sort=False).head(4)
 
         walk_per_min = j["walk_kmh"] * 1000 / 60
         options = []
@@ -249,7 +255,8 @@ class JourneyPlanner:
             wait = j["wait_min"]
             scheduled = None
             if self.schedule:
-                scheduled = self.schedule.next_trip(r.route_id, r.stop_id_b, r.stop_id_a, depart, r.walk_m_b / walk_per_min)
+                scheduled = self.schedule.next_trip(r.route_id, r.stop_id_b, r.stop_id_a, depart,
+                    r.walk_m_b / walk_per_min, direction=int(r.direction_id), prefer_arrival=True)
                 if scheduled is None:
                     continue
                 wait, ride = scheduled["wait"], scheduled["ride"]
@@ -289,6 +296,9 @@ class JourneyPlanner:
                 "route_id": str(r.route_id),
                 "time_basis": "GTFS schedule departure" if scheduled else "Estimated timing; timetable unavailable",
                 "scheduled_departure": scheduled["departure"] if scheduled else None,
+                "scheduled_arrival": scheduled.get("arrival") if scheduled else None,
+                "trip_id": scheduled.get("trip_id") if scheduled else None,
+                "arrival": (depart + timedelta(minutes=walk + wait + ride)).isoformat(),
                 "direction": int(r.direction_id),
                 "total_min": round(walk + wait + ride, 1),
                 "ride_min": round(ride, 1),
@@ -315,7 +325,10 @@ class JourneyPlanner:
             options.sort(key=lambda x: (RANK[x["crowding"]], x["total_min"]))
         else:
             options.sort(key=lambda x: x["total_min"])
-        return options[:n]
+        best = {}
+        for option in options:
+            best.setdefault((option["route_id"], option["direction"]), option)
+        return list(best.values())[:n]
 
     def _build_leg(self, route_id, direction_id, seq_b, seq_a, depart, walk_m_b=0.0, walk_m_a=0.0, stop_id_b=None, stop_id_a=None):
         j = self.cfg["journey"]
@@ -349,7 +362,8 @@ class JourneyPlanner:
         sid_b = stop_id_b or b_row.stop_id
         sid_a = stop_id_a or a_row.stop_id
         if self.schedule:
-            scheduled = self.schedule.next_trip(route_id, sid_b, sid_a, depart, walk_m_b / walk_per_min)
+            scheduled = self.schedule.next_trip(route_id, sid_b, sid_a, depart,
+                walk_m_b / walk_per_min, direction=int(direction_id), prefer_arrival=True)
             if scheduled is None:
                 return None
             wait, ride = scheduled["wait"], scheduled["ride"]
@@ -386,6 +400,9 @@ class JourneyPlanner:
             "route_id": str(route_id),
             "time_basis": "GTFS schedule departure" if scheduled else "Estimated timing; timetable unavailable",
             "scheduled_departure": scheduled["departure"] if scheduled else None,
+            "scheduled_arrival": scheduled.get("arrival") if scheduled else None,
+            "trip_id": scheduled.get("trip_id") if scheduled else None,
+            "arrival": (depart + timedelta(minutes=walk + wait + ride)).isoformat(),
             "direction": int(direction_id),
             "total_min": round(walk + wait + ride, 1),
             "ride_min": round(ride, 1),
@@ -410,32 +427,44 @@ class JourneyPlanner:
             "geometry": road_geom,
         }
 
-    def plan_with_transfer(self, origin, dest, depart=None, mode="fastest", n=5):
+    def plan_with_transfer(self, origin, dest, depart=None, mode="fastest", n=5,
+                           max_walk_m=None, max_transfers=1):
+        if self.schedule is not None and hasattr(self.schedule, "search_session"):
+            with self.schedule.search_session():
+                return self._plan_with_transfer(origin, dest, depart, mode, n, max_walk_m, max_transfers)
+        return self._plan_with_transfer(origin, dest, depart, mode, n, max_walk_m, max_transfers)
+
+    def _plan_with_transfer(self, origin, dest, depart=None, mode="fastest", n=5,
+                            max_walk_m=None, max_transfers=1):
         if depart is None:
             from zoneinfo import ZoneInfo
             depart = datetime.now(ZoneInfo("Asia/Kolkata"))
         # 1. Direct Service (transfers = 0)
-        direct = self.plan(origin, dest, depart, mode, n)
+        direct = self.plan(origin, dest, depart, mode, n, max_walk_m=max_walk_m)
         results = [dict(o, transfers=0) for o in direct]
+        if max_transfers == 0:
+            return results
 
-        seen_route_pairs = {o["route"] for o in results}
-        seen_keys = set()
+        @lru_cache(maxsize=256)
+        def build_leg(*args, **kwargs):
+            # Reuse identical legs only within this search. Subsequent searches
+            # still use their own date, dataset and preferences.
+            return self._build_leg(*args, **kwargs)
+
+        pair_indices = {}
 
         def add_transfer_journey(leg1, leg2, transfer_name, buffer_min=2, basis_note=None):
             pair_name = f"{leg1['route']} + {leg2['route']}"
-            t_key = (leg1['route_id'], leg2['route_id'], transfer_name)
-            if t_key in seen_keys or pair_name in seen_route_pairs:
-                return False
-            seen_keys.add(t_key)
-            seen_route_pairs.add(pair_name)
+            pair_key = (leg1['route_id'], leg1['direction'], leg2['route_id'], leg2['direction'])
 
             levels = leg1.get("crowding_by_stretch", []) + leg2.get("crowding_by_stretch", [])
             worst = max([leg1.get("crowding", "unknown"), leg2.get("crowding", "unknown")], key=lambda x: RANK.get(x, 3))
             conf = min([leg1.get("confidence", "low"), leg2.get("confidence", "low")], key=lambda x: CONF_RANK.get(x, 0))
 
-            results.append({
+            candidate = {
                 "route": pair_name,
                 "route_id": f"{leg1['route_id']}+{leg2['route_id']}",
+                "arrival": leg2.get("arrival"),
                 "total_min": round(leg1["total_min"] + leg2["total_min"] + buffer_min, 1),
                 "ride_min": round(leg1["ride_min"] + leg2["ride_min"], 1),
                 "walk_min": round(leg1["walk_min"] + leg2["walk_min"], 1),
@@ -454,11 +483,23 @@ class JourneyPlanner:
                 "crowding_by_stretch": levels,
                 "crowding_coverage": round(sum(x != "unknown" for x in levels) / max(len(levels), 1), 3),
                 "time_basis": basis_note or f"Transfer at {transfer_name} · {buffer_min}-min connection buffer",
-            })
+            }
+            def rank(option):
+                if mode == "comfortable":
+                    return RANK[option["crowding"]], option["total_min"]
+                return (option["total_min"],)
+            if pair_key in pair_indices:
+                index = pair_indices[pair_key]
+                if rank(candidate) >= rank(results[index]):
+                    return False
+                results[index] = candidate
+            else:
+                pair_indices[pair_key] = len(results)
+                results.append(candidate)
             return True
 
         # 2. Vectorized 1-Transfer via Connecting Stops
-        search_radii = [self.cfg["journey"]["walk_max_m"]]
+        search_radii = [max_walk_m if max_walk_m is not None else self.cfg["journey"]["walk_max_m"]]
         for rad in search_radii:
             o_stops = self.near_stops(*origin, max_dist=rad)
             d_stops = self.near_stops(*dest, max_dist=rad)
@@ -498,15 +539,16 @@ class JourneyPlanner:
                 est_time = (km1 + km2) / 16.0 * 60 + (stops1 + stops2) * 0.4 + (transfers["walk_m_b"] + transfers["walk_m_a"]) / (5000 / 60)
                 transfers = transfers.assign(est_time=est_time)
 
-                best_transfers = transfers.sort_values("est_time").drop_duplicates(subset=["route_id_1", "route_id_2"]).head(n * 2)
+                best_transfers = transfers.sort_values("est_time").drop_duplicates(
+                    subset=["route_id_1", "direction_id_1", "route_id_2", "direction_id_2",
+                            "stop_id", "stop_id_b", "stop_id_a"]
+                ).head(self.cfg["journey"].get("max_transfer_candidates", 80))
                 for row in best_transfers.itertuples():
-                    if len(results) >= n + 2:
-                        break
-                    leg1 = self._build_leg(row.route_id_1, row.direction_id_1, row.seq_b, row.seq_1, depart, walk_m_b=row.walk_m_b, walk_m_a=0.0, stop_id_b=row.stop_id_b, stop_id_a=row.stop_id)
+                    leg1 = build_leg(row.route_id_1, row.direction_id_1, row.seq_b, row.seq_1, depart, walk_m_b=row.walk_m_b, walk_m_a=0.0, stop_id_b=row.stop_id_b, stop_id_a=row.stop_id)
                     if not leg1:
                         continue
-                    onward = depart + timedelta(minutes=leg1["total_min"] + 2)
-                    leg2 = self._build_leg(row.route_id_2, row.direction_id_2, row.seq_2, row.seq_a, onward, walk_m_b=0.0, walk_m_a=row.walk_m_a, stop_id_b=row.stop_id, stop_id_a=row.stop_id_a)
+                    onward = datetime.fromisoformat(leg1["arrival"]) + timedelta(minutes=2)
+                    leg2 = build_leg(row.route_id_2, row.direction_id_2, row.seq_2, row.seq_a, onward, walk_m_b=0.0, walk_m_a=row.walk_m_a, stop_id_b=row.stop_id, stop_id_a=row.stop_id_a)
                     if not leg2:
                         continue
                     add_transfer_journey(leg1, leg2, row.stop_name_1, buffer_min=2)
@@ -528,15 +570,16 @@ class JourneyPlanner:
                     est_time = (km1 + km2) / 16.0 * 60 + (stops1 + stops2) * 0.4 + (transfers_norm["walk_m_b"] + transfers_norm["walk_m_a"]) / (5000 / 60)
                     transfers_norm = transfers_norm.assign(est_time=est_time)
 
-                    best_norm = transfers_norm.sort_values("est_time").drop_duplicates(subset=["route_id_1", "route_id_2"]).head(n)
+                    best_norm = transfers_norm.sort_values("est_time").drop_duplicates(
+                        subset=["route_id_1", "direction_id_1", "route_id_2", "direction_id_2",
+                                "stop_id_1", "stop_id_2", "stop_id_b", "stop_id_a"]
+                    ).head(self.cfg["journey"].get("max_transfer_candidates", 80))
                     for row in best_norm.itertuples():
-                        if len(results) >= n + 2:
-                            break
-                        leg1 = self._build_leg(row.route_id_1, row.direction_id_1, row.seq_b, row.seq_1, depart, walk_m_b=row.walk_m_b, walk_m_a=0.0, stop_id_b=row.stop_id_b, stop_id_a=row.stop_id_1)
+                        leg1 = build_leg(row.route_id_1, row.direction_id_1, row.seq_b, row.seq_1, depart, walk_m_b=row.walk_m_b, walk_m_a=0.0, stop_id_b=row.stop_id_b, stop_id_a=row.stop_id_1)
                         if not leg1:
                             continue
-                        onward = depart + timedelta(minutes=leg1["total_min"] + 2)
-                        leg2 = self._build_leg(row.route_id_2, row.direction_id_2, row.seq_2, row.seq_a, onward, walk_m_b=0.0, walk_m_a=row.walk_m_a, stop_id_b=row.stop_id_2, stop_id_a=row.stop_id_a)
+                        onward = datetime.fromisoformat(leg1["arrival"]) + timedelta(minutes=2)
+                        leg2 = build_leg(row.route_id_2, row.direction_id_2, row.seq_2, row.seq_a, onward, walk_m_b=0.0, walk_m_a=row.walk_m_a, stop_id_b=row.stop_id_2, stop_id_a=row.stop_id_a)
                         if not leg2:
                             continue
                         add_transfer_journey(leg1, leg2, row.stop_name_1, buffer_min=2)
@@ -551,10 +594,10 @@ class JourneyPlanner:
                 if len(results) >= n:
                     break
                 hub_pt = (hub["lat"], hub["lon"])
-                first_legs = self.plan(origin, hub_pt, depart, mode, 2)
+                first_legs = self.plan(origin, hub_pt, depart, mode, 2, max_walk_m=max_walk_m)
                 for first in first_legs:
-                    onward = depart + timedelta(minutes=first["total_min"] + 2)
-                    second_legs = self.plan(hub_pt, dest, onward, mode, 2)
+                    onward = datetime.fromisoformat(first["arrival"]) + timedelta(minutes=2)
+                    second_legs = self.plan(hub_pt, dest, onward, mode, 2, max_walk_m=max_walk_m)
                     for second in second_legs:
                         if first["route_id"] == second["route_id"] or first["route"] == second["route"]:
                             continue

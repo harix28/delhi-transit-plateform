@@ -66,6 +66,7 @@ def prepare(bundle=False):
                 con.execute("CREATE INDEX IF NOT EXISTS times_stop ON times(stop_id, departure_time)")
                 con.execute("CREATE INDEX IF NOT EXISTS times_trip ON times(trip_id, stop_id, stop_sequence)")
                 con.execute("CREATE INDEX IF NOT EXISTS trips_id ON trips(trip_id)")
+                con.execute("CREATE INDEX IF NOT EXISTS trips_route ON trips(route_id, service_id, trip_id)")
             temp.replace(schedule)
         finally:
             if temp.exists():

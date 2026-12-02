@@ -2005,7 +2005,9 @@ planButton.onclick = async () => {
   planButton.disabled = true; journeyOutput.textContent = 'Finding smart bus journeys…';
   try {
     const priorityVal = $('journey-priority')?.value || priority?.value || 'fastest';
-    const d = await get('/journeys?' + new URLSearchParams({ from: origin, to: dest, mode: priorityVal, ...($('rider-departure').value ? { depart: $('rider-departure').value } : {}) }));
+      const d = await get('/journeys?' + new URLSearchParams({ from: origin, to: dest, mode: priorityVal,
+        max_walk_m: $('journey-walk')?.value || '800', max_transfers: $('journey-transfers')?.value || '1',
+        ...($('rider-departure').value ? { depart: $('rider-departure').value } : {}) }));
     journeyOutput.replaceChildren();
     if (!d.options || !d.options.length) {
       const emptyCard = element('div', '');

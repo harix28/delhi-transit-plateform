@@ -3,7 +3,7 @@ $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 $transitPython = Join-Path $PSScriptRoot '.venv\Scripts\python.exe'
 if (!(Test-Path -LiteralPath $transitPython)) {
-    throw 'Create a Python virtual environment and install requirements.txt first. See README.md.'
+    throw 'Create a Python virtual environment and install requirements.lock first. See README.md.'
 }
 if ($RealData) {
     $env:TRANSIT_CONFIG = Join-Path $PSScriptRoot 'config.yaml'
