@@ -19,8 +19,8 @@ class JourneyPlanner:
         self.cfg = cfg
         from src.routing.schedule import Schedule
         self.schedule = Schedule(d / "schedule.sqlite") if (d / "schedule.sqlite").exists() else None
-        self.stops = pd.read_parquet(d / "stops.parquet")
-        self.rs = pd.read_parquet(d / "route_stops.parquet")
+        self.stops = pd.read_parquet(d / "stops.parquet", use_threads=False)
+        self.rs = pd.read_parquet(d / "route_stops.parquet", use_threads=False)
         self.rs["route_id"] = self.rs["route_id"].astype(str)
 
         sp = pd.read_parquet(d / "segment_speed.parquet") if (d / "segment_speed.parquet").exists() else pd.DataFrame(columns=["route_id", "day_type", "hour", "speed_kmh"])
@@ -111,7 +111,8 @@ class JourneyPlanner:
             parquet_path = self.gtfs_raw / "shapes.parquet"
             if not parquet_path.exists():
                 return fallback_stops
-            shapes = pd.read_parquet(parquet_path, filters=[("shape_id", "==", shp_id)])
+            shapes = pd.read_parquet(parquet_path, filters=[("shape_id", "==", shp_id)],
+                columns=["shape_pt_lat", "shape_pt_lon", "shape_pt_sequence"], use_threads=False)
             if shapes.empty:
                 return fallback_stops
             shapes = shapes.sort_values("shape_pt_sequence")

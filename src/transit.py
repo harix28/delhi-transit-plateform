@@ -92,14 +92,16 @@ def _geometry(raw_dir, route_id, direction_id, fallback):
     base = Path(raw_dir)
     paths = []
     if (base / "trips.txt").exists() and (base / "shapes.parquet").exists():
-        trips = pd.read_csv(base / "trips.txt", dtype=str)
+        trips = pd.read_csv(base / "trips.txt", dtype=str,
+                            usecols=lambda name: name in ("route_id", "direction_id", "shape_id"))
         trips = trips[trips.route_id == route_id]
         if "direction_id" in trips:
             trips = trips[trips.direction_id.fillna("0") == str(direction_id)]
         if "shape_id" in trips:
             ids = trips.shape_id.dropna().unique().tolist()
             if ids:
-                shapes = pd.read_parquet(base / "shapes.parquet", filters=[("shape_id", "in", ids)])
+                shapes = pd.read_parquet(base / "shapes.parquet", filters=[("shape_id", "in", ids)],
+                    columns=["shape_id", "shape_pt_sequence", "shape_pt_lat", "shape_pt_lon"], use_threads=False)
                 paths = [g.sort_values("shape_pt_sequence")[["shape_pt_lat", "shape_pt_lon"]].values.tolist()
                          for _, g in shapes.groupby("shape_id")]
     return {"route_id": route_id, "direction_id": direction_id,

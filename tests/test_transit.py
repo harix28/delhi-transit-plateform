@@ -75,3 +75,24 @@ def test_concurrent_refresh_keeps_last_positions_and_rechecks_age(monkeypatch):
     assert result["available"] is True
     assert result["vehicles"][0]["stale"] is False
     assert result["vehicles"][1]["stale"] is True
+
+
+def test_projected_shape_reads_keep_the_correct_route_and_stop_order(tmp_path):
+    from src.routing.journeys import JourneyPlanner
+    pd.DataFrame([
+        {"route_id":"R1","direction_id":0,"shape_id":"s1","unused":"metadata"},
+        {"route_id":"R2","direction_id":0,"shape_id":"s2","unused":"metadata"}
+    ]).to_csv(tmp_path/"trips.txt",index=False)
+    pd.DataFrame([
+        {"shape_id":"s1","shape_pt_sequence":2,"shape_pt_lat":28.63,"shape_pt_lon":77.2},
+        {"shape_id":"s1","shape_pt_sequence":1,"shape_pt_lat":28.6,"shape_pt_lon":77.2},
+        {"shape_id":"s2","shape_pt_sequence":1,"shape_pt_lat":20.,"shape_pt_lon":70.}
+    ]).to_parquet(tmp_path/"shapes.parquet",index=False)
+    geometry = transit._geometry(str(tmp_path),"R1",0,((0.,0.),(1.,1.)))
+    assert geometry["geometry_basis"] == "GTFS road shape"
+    assert geometry["paths"] == [[[28.6,77.2],[28.63,77.2]]]
+    planner=JourneyPlanner.__new__(JourneyPlanner)
+    planner.gtfs_raw=tmp_path;planner.route_shapes={("R1","0"):"s1"}
+    points=planner.get_road_geometry("R1",0,28.6,77.2,28.63,77.2,[[0.,0.],[1.,1.]])
+    assert [28.6,77.2] in points and [28.63,77.2] in points
+    assert [20.,70.] not in points and [0.,0.] not in points

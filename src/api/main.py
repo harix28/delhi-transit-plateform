@@ -160,7 +160,9 @@ def route_crowding(route: str, day_type: Literal["weekday", "weekend"] | None = 
     try:
         import pyarrow.parquet as pq
         import pandas as pd
-        f = pq.read_table(cpath, filters=[("route_id", "==", rid), ("day_type", "==", day_type),
+        f = pq.read_table(cpath, columns=["seg", "load_est", "load_low", "load_high", "ratio",
+            "level", "confidence", "n_trips"], use_threads=False,
+            filters=[("route_id", "==", rid), ("day_type", "==", day_type),
             ("direction_id", "==", actual_direction), ("half_hour", "==", half_hour)]).to_pandas()
     except Exception:
         logging.exception("Unable to read crowding data")
