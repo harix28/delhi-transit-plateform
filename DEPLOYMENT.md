@@ -149,8 +149,9 @@ The first Linux release-budget check additionally caught a 583.8 MiB process
 peak. Startup now decodes repetitive crowding strings as Arrow dictionaries
 before conversion to pandas, with threaded reads disabled. Converting the full
 string columns first and only then categorizing them can exceed the budget even
-when steady-state memory is lower. Crowding lookups also use sorted slice bounds
-instead of building a full-table hash/uniqueness index during a journey search.
+when steady-state memory is lower. Crowding data now retains compact columns and
+looks up route/direction groups without constructing and sorting a global
+four-level index over every historical segment observation.
 The Linux release limit remains 480 MiB.
 
 The release workflow now restores the real timetable and runs:

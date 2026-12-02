@@ -46,9 +46,9 @@ class JourneyPlanner:
                 c_df["direction_id"] = c_df["direction_id"].astype("int8")
                 c_df["half_hour"] = c_df["half_hour"].astype("int8")
                 c_df["seg"] = c_df["seg"].astype("int16")
-                self.crowd = c_df.set_index(
-                    ["route_id", "direction_id", "day_type", "half_hour"]
-                ).sort_index()
+                # Keep compact columns, rather than sorting/copying a global
+                # four-level index for all historical segment observations.
+                self.crowd = c_df
                 del c_df
             except Exception:
                 self.crowd = None
@@ -202,17 +202,19 @@ class JourneyPlanner:
     def crowding_for(self, route_id, direction, day, half_hour, seq_b, seq_a):
         if self.crowd is None:
             return [], "unknown", "low"
-        try:
-            # The index is sorted. Slice bounds use binary search without
-            # building a hash/uniqueness table for every historical row.
-            key = (route_id, direction, day, half_hour)
-            start, end = self.crowd.index.slice_locs(key, key)
-            g = self.crowd.iloc[start:end]
-        except (KeyError, TypeError):
+        if getattr(self, "_crowd_source", None) is not self.crowd:
+            self._crowd_rows = self.crowd.groupby(
+                ["route_id", "direction_id"], observed=True, sort=False).indices
+            self._crowd_source = self.crowd
+        positions = self._crowd_rows.get((str(route_id), int(direction)))
+        if positions is None:
             return [], "unknown", "low"
+        g = self.crowd.iloc[positions]
+        g = g[(g.day_type == day) & (g.half_hour == half_hour)]
         if g.empty:
             return [], "unknown", "low"
-        by_seg = {int(r.seg): (r.level, r.confidence) for r in g.itertuples()}
+        by_seg = {int(seg): (level, confidence) for seg, level, confidence in
+                  g[["seg", "level", "confidence"]].itertuples(index=False, name=None)}
         levels = [by_seg.get(s, ("unknown", "low"))[0] for s in range(seq_b, seq_a)]
         known = [by_seg[s] for s in range(seq_b, seq_a) if s in by_seg]
         if not known:
