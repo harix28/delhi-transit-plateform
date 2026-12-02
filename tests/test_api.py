@@ -59,6 +59,18 @@ def test_fastest_and_comfortable_change_ranking(client):
     assert fast["depart"].endswith("+05:30")
 
 
+def test_discarded_candidates_do_not_load_road_shapes(client, monkeypatch):
+    calls = []
+    def geometry(route, direction, lat_b, lon_b, lat_a, lon_a, fallback):
+        calls.append(route)
+        return [[lat_b,lon_b],[28.625,77.21],[lat_a,lon_a]]
+    monkeypatch.setattr(main.planner,"get_road_geometry",geometry)
+    option = query(client,max_options=1).json()["options"][0]
+    assert calls == ["R1"]
+    assert option["geometry"][1] == [28.625,77.21]
+    assert len(option["segments"]) == 2
+
+
 def test_explicit_timezone_is_converted_to_india(client):
     data = query(client, depart="2026-11-20T02:30:00Z").json()
     assert data["depart"] == "2026-11-20T08:00:00+05:30"

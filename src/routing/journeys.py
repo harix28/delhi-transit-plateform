@@ -132,6 +132,19 @@ class JourneyPlanner:
             return fallback_stops
 
     # ---------- helpers ----------
+    def _route_rows(self, route_id, direction):
+        if getattr(self, "_route_source", None) is not self.rs:
+            self._route_positions = {}
+            self._route_source = self.rs
+        key = (str(route_id), int(direction))
+        if key not in self._route_positions:
+            import numpy as np
+            mask = (self.rs.route_id == key[0]) & (self.rs.direction_id == key[1])
+            positions = np.flatnonzero(mask.to_numpy())
+            sequence = self.rs.iloc[positions]["seq"].to_numpy()
+            self._route_positions[key] = positions[np.argsort(sequence, kind="stable")]
+        return self.rs.iloc[self._route_positions[key]]
+
     def speed_kmh(self, route_id, day, hour):
         return (
             self.speed.get((str(route_id), day, hour))
@@ -234,7 +247,8 @@ class JourneyPlanner:
         return levels, worst, conf
 
     # ---------- main ----------
-    def plan(self, origin, dest, depart: datetime = None, mode="fastest", n=3, max_walk_m=None):
+    def plan(self, origin, dest, depart: datetime = None, mode="fastest", n=3, max_walk_m=None,
+             include_geometry=True):
         if depart is None:
             from zoneinfo import ZoneInfo
             depart = datetime.now(ZoneInfo("Asia/Kolkata"))
@@ -291,23 +305,14 @@ class JourneyPlanner:
             levels, worst, conf = self.crowding_for(
                 r.route_id, r.direction_id, dep_day, dep_hh, r.seq_b, r.seq_a
             )
-            stops_rows = list(self.rs[
-                (self.rs["route_id"] == r.route_id)
-                & (self.rs["direction_id"] == r.direction_id)
-                & self.rs["seq"].between(r.seq_b, r.seq_a)
-            ].sort_values("seq").itertuples())
+            route_rows = self._route_rows(r.route_id, r.direction_id)
+            stops_rows = list(route_rows[route_rows["seq"].between(r.seq_b, r.seq_a)].itertuples())
 
             stations = [
                 {"name": row.stop_name, "lat": float(row.stop_lat), "lon": float(row.stop_lon), "seq": int(row.seq)}
                 for row in stops_rows
             ]
             fallback_geom = [[float(row.stop_lat), float(row.stop_lon)] for row in stops_rows]
-            road_geom = self.get_road_geometry(
-                r.route_id, r.direction_id,
-                float(r.stop_lat_b), float(r.stop_lon_b),
-                float(r.stop_lat_a), float(r.stop_lon_a),
-                fallback_geom
-            )
 
             options.append({
                 "route": getattr(r, "route_short_b", getattr(r, "route_short_name", "")),
@@ -336,7 +341,7 @@ class JourneyPlanner:
                 "alight": {"name": r.stop_name_a, "lat": float(r.stop_lat_a), "lon": float(r.stop_lon_a)},
                 "stops": int(stops_n),
                 "stations": stations,
-                "geometry": road_geom,
+                "geometry": fallback_geom,
             })
 
         if mode == "comfortable":
@@ -346,7 +351,32 @@ class JourneyPlanner:
         best = {}
         for option in options:
             best.setdefault((option["route_id"], option["direction"]), option)
-        return list(best.values())[:n]
+        selected = list(best.values())[:n]
+        return self._complete_geometry(selected) if include_geometry else selected
+
+    def _complete_geometry(self, options):
+        """Load road shapes only after timetable/crowding ranking has finished."""
+        geometries = {}
+        completed = set()
+        for option in options:
+            legs = option.get("legs", [option])
+            for leg in legs:
+                if id(leg) in completed:
+                    continue
+                path = tuple((s.get("seq"), s["lat"], s["lon"]) for s in leg.get("stations", []))
+                key = (leg["route_id"], leg["direction"], path,
+                       leg["board"]["lat"], leg["board"]["lon"],
+                       leg["alight"]["lat"], leg["alight"]["lon"])
+                if key not in geometries:
+                    geometries[key] = self.get_road_geometry(
+                        leg["route_id"], leg["direction"],
+                        leg["board"]["lat"], leg["board"]["lon"],
+                        leg["alight"]["lat"], leg["alight"]["lon"], leg["geometry"])
+                leg["geometry"] = geometries[key]
+                completed.add(id(leg))
+            if "legs" in option:
+                option["geometry"] = [point for leg in legs for point in leg["geometry"]]
+        return options
 
     def _build_leg(self, route_id, direction_id, seq_b, seq_a, depart, walk_m_b=0.0, walk_m_a=0.0, stop_id_b=None, stop_id_a=None):
         j = self.cfg["journey"]
@@ -354,11 +384,8 @@ class JourneyPlanner:
         hh = depart.hour * 2 + (1 if depart.minute >= 30 else 0)
         walk_per_min = j["walk_kmh"] * 1000 / 60
 
-        sub = self.rs[
-            (self.rs["route_id"] == str(route_id))
-            & (self.rs["direction_id"] == int(direction_id))
-            & self.rs["seq"].between(seq_b, seq_a)
-        ].sort_values("seq")
+        route_rows = self._route_rows(route_id, direction_id)
+        sub = route_rows[route_rows["seq"].between(seq_b, seq_a)]
 
         if sub.empty:
             return None
@@ -404,12 +431,6 @@ class JourneyPlanner:
             for row in stops_rows
         ]
         fallback_geom = [[float(row.stop_lat), float(row.stop_lon)] for row in stops_rows]
-        road_geom = self.get_road_geometry(
-            str(route_id), int(direction_id),
-            float(b_row.stop_lat), float(b_row.stop_lon),
-            float(a_row.stop_lat), float(a_row.stop_lon),
-            fallback_geom
-        )
 
         route_short = getattr(b_row, "route_short", getattr(b_row, "route_short_name", str(route_id)))
 
@@ -442,15 +463,17 @@ class JourneyPlanner:
             "alight_stop_name": a_row.stop_name,
             "stops": int(stops_n),
             "stations": stations,
-            "geometry": road_geom,
+            "geometry": fallback_geom,
         }
 
     def plan_with_transfer(self, origin, dest, depart=None, mode="fastest", n=5,
                            max_walk_m=None, max_transfers=1):
         if self.schedule is not None and hasattr(self.schedule, "search_session"):
             with self.schedule.search_session():
-                return self._plan_with_transfer(origin, dest, depart, mode, n, max_walk_m, max_transfers)
-        return self._plan_with_transfer(origin, dest, depart, mode, n, max_walk_m, max_transfers)
+                results = self._plan_with_transfer(origin, dest, depart, mode, n, max_walk_m, max_transfers)
+        else:
+            results = self._plan_with_transfer(origin, dest, depart, mode, n, max_walk_m, max_transfers)
+        return self._complete_geometry(results)
 
     def _plan_with_transfer(self, origin, dest, depart=None, mode="fastest", n=5,
                             max_walk_m=None, max_transfers=1):
@@ -458,7 +481,7 @@ class JourneyPlanner:
             from zoneinfo import ZoneInfo
             depart = datetime.now(ZoneInfo("Asia/Kolkata"))
         # 1. Direct Service (transfers = 0)
-        direct = self.plan(origin, dest, depart, mode, n, max_walk_m=max_walk_m)
+        direct = self.plan(origin, dest, depart, mode, n, max_walk_m=max_walk_m, include_geometry=False)
         results = [dict(o, transfers=0) for o in direct]
         if max_transfers == 0:
             return results
@@ -612,10 +635,10 @@ class JourneyPlanner:
                 if len(results) >= n:
                     break
                 hub_pt = (hub["lat"], hub["lon"])
-                first_legs = self.plan(origin, hub_pt, depart, mode, 2, max_walk_m=max_walk_m)
+                first_legs = self.plan(origin, hub_pt, depart, mode, 2, max_walk_m=max_walk_m, include_geometry=False)
                 for first in first_legs:
                     onward = datetime.fromisoformat(first["arrival"]) + timedelta(minutes=2)
-                    second_legs = self.plan(hub_pt, dest, onward, mode, 2, max_walk_m=max_walk_m)
+                    second_legs = self.plan(hub_pt, dest, onward, mode, 2, max_walk_m=max_walk_m, include_geometry=False)
                     for second in second_legs:
                         if first["route_id"] == second["route_id"] or first["route"] == second["route"]:
                             continue

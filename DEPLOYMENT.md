@@ -163,3 +163,14 @@ python scripts/check_runtime.py --functional --memory-limit-mib 480
 This Linux check verifies static assets, stop search, a scheduled Delhi journey,
 crowding diagnostics and peak process memory. Optional credentials are not
 required for this check, and it makes no authenticated external service calls.
+
+Journey search ranks timetable/crowding candidates before loading their road
+shapes. Only the returned journeys receive map geometry, with repeated retained
+legs sharing the same per-search shape result. Route-stop rows are indexed lazily
+by route and direction instead of repeatedly scanning the full network for each
+leg. This preserves the candidate search and returned routes while reducing I/O.
+On the checked five-option Kashmere Gate → AIIMS search, road-shape reads fell
+from 115 to seven and local profiled time from about 7.6 to 2.1 seconds. The
+returned JSON, including geometry, matched the saved baseline exactly. A live
+pre-change request took about 46 seconds on the existing Render service; timings
+depend on the stop pair, instance load and whether the service is already awake.
