@@ -10,6 +10,13 @@ from fastapi.testclient import TestClient
 from src.api import main as api
 
 
+def peak_memory_mib():
+    if sys.platform == "linux":
+        import resource
+        return round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+    return None
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--functional", action="store_true")
@@ -19,11 +26,14 @@ def main():
         ready = client.get("/readyz")
         checks = {"readiness": ready.json(), "frontend": client.get("/").status_code == 200,
                   "rider_script": client.get("/assets/rider.js").status_code == 200}
+        memory_stages = {"startup": peak_memory_mib()}
         if args.functional and ready.status_code == 200:
             depart = datetime.now(api.IST).replace(hour=8, minute=0, second=0, microsecond=0).isoformat()
             journeys = client.get("/journeys", params={"from":"Kashmere Gate", "to":"AIIMS",
                 "depart":depart,"max_options":1,"max_transfers":0})
+            memory_stages["journey"] = peak_memory_mib()
             crowding = client.get("/crowding/top", params={"limit":5})
+            memory_stages["crowding"] = peak_memory_mib()
             stops = client.get("/stops", params={"limit":1})
             checks["functional"] = {
                 "stop_search": stops.status_code == 200 and bool(stops.json().get("stops")),
@@ -31,8 +41,8 @@ def main():
                 "crowding_diagnostics": crowding.status_code == 200 and bool(crowding.json().get("items"))}
             checks["services"] = client.get("/health").json().get("services", {})
         if sys.platform == "linux":
-            import resource
-            checks["peak_memory_mib"] = round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024, 1)
+            checks["peak_memory_mib"] = peak_memory_mib()
+            checks["memory_stages_mib"] = memory_stages
         passed = ready.status_code == 200 and checks["frontend"] and checks["rider_script"]
         passed = passed and all(checks.get("functional", {}).values())
         if args.memory_limit_mib is not None:

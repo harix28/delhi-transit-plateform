@@ -203,13 +203,14 @@ class JourneyPlanner:
         if self.crowd is None:
             return [], "unknown", "low"
         try:
-            # Exact lookup avoids rebuilding categorical MultiIndex levels for
-            # every leg. The table is already sorted when loaded.
-            location = self.crowd.index.get_loc((route_id, direction, day, half_hour))
-            g = self.crowd.iloc[location]
-            if isinstance(g, pd.Series):
-                g = g.to_frame().T
-        except KeyError:
+            # The index is sorted. Slice bounds use binary search without
+            # building a hash/uniqueness table for every historical row.
+            key = (route_id, direction, day, half_hour)
+            start, end = self.crowd.index.slice_locs(key, key)
+            g = self.crowd.iloc[start:end]
+        except (KeyError, TypeError):
+            return [], "unknown", "low"
+        if g.empty:
             return [], "unknown", "low"
         by_seg = {int(r.seg): (r.level, r.confidence) for r in g.itertuples()}
         levels = [by_seg.get(s, ("unknown", "low"))[0] for s in range(seq_b, seq_a)]

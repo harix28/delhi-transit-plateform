@@ -145,11 +145,13 @@ historical table to pandas produced an observed local process peak around
 while exercising diagnostics and a direct journey. These Windows measurements
 do not guarantee production memory use under concurrent traffic.
 
-The first Linux release-budget check additionally caught a 583.8 MiB startup
+The first Linux release-budget check additionally caught a 583.8 MiB process
 peak. Startup now decodes repetitive crowding strings as Arrow dictionaries
 before conversion to pandas, with threaded reads disabled. Converting the full
 string columns first and only then categorizing them can exceed the budget even
-when steady-state memory is lower. The Linux release limit remains 480 MiB.
+when steady-state memory is lower. Crowding lookups also use sorted slice bounds
+instead of building a full-table hash/uniqueness index during a journey search.
+The Linux release limit remains 480 MiB.
 
 The release workflow now restores the real timetable and runs:
 
