@@ -35,6 +35,48 @@ def test_missing_feed_key_never_simulates_real_data(monkeypatch):
     assert result["vehicles"] == []
     assert result["synthetic"] is False
     assert result["available"] is False
+    assert result["reason"] == "missing_key"
+
+
+@pytest.mark.parametrize("status,reason", [(401, "unauthorized"), (403, "unauthorized"), (503, "provider_error")])
+def test_feed_http_errors_report_safe_reasons(monkeypatch, status, reason):
+    monkeypatch.setattr(live, "_cache", None)
+    monkeypatch.setenv("TRANSPORTSTACK_API_KEY", "secret-test-key")
+    monkeypatch.setattr(live.httpx, "get", lambda *args, **kwargs: live.httpx.Response(
+        status, request=live.httpx.Request("GET", "https://example.com/feed")))
+    result = live.get_vehicles()
+    assert result["reason"] == reason
+    assert result["vehicles"] == []
+    assert "secret-test-key" not in str(result)
+
+
+def test_live_feed_preserves_route_code_and_rejects_old_positions(monkeypatch, route_tables):
+    from google.transit import gtfs_realtime_pb2
+    monkeypatch.setattr(live, "_cache", None)
+    monkeypatch.setenv("TRANSPORTSTACK_API_KEY", "test-key")
+    monkeypatch.setattr(live.time, "time", lambda: 1000)
+    monkeypatch.setattr(live, "vehicle_types", lambda: {})
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.header.gtfs_realtime_version = "2.0"
+    feed.header.timestamp = 1000
+    for number, timestamp in enumerate([990, 600]):
+        entity = feed.entity.add()
+        entity.id = str(number)
+        entity.vehicle.vehicle.id = f"BUS{number}"
+        entity.vehicle.trip.route_id = "2206"
+        entity.vehicle.position.latitude = 28.63
+        entity.vehicle.position.longitude = 77.21
+        entity.vehicle.timestamp = timestamp
+    monkeypatch.setattr(live.httpx, "get", lambda *args, **kwargs: live.httpx.Response(
+        200, content=feed.SerializeToString(), request=live.httpx.Request("GET", "https://example.com/feed")))
+    result = live.get_vehicles()
+    assert result["available"] is True
+    fresh, old = result["vehicles"]
+    assert fresh["route_id"] == "2206"
+    assert fresh["route_short_name"] == "73UP"
+    assert fresh["display_route"] == "73"
+    assert fresh["stale"] is False
+    assert old["stale"] is True
 
 
 def test_demo_fleet_is_explicitly_synthetic(monkeypatch):

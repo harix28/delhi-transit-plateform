@@ -74,7 +74,7 @@ docker run --rm -p 8000:8000 --env-file .env delhi-transit
 - **Timetable bundle missing/checksum mismatch:** regenerate it and push both bundle files.
 - **`/health` returns 503:** inspect deployment logs for missing/invalid selected processed tables.
 - **`timetable_available: false`:** confirm the build command includes `prepare_deploy.py` and the bundle is committed.
-- **No GPS buses:** verify the provider credential/permission and inspect backend feed warnings. Valid empty feeds and stale positions are possible.
+- **No GPS buses:** set the separately approved Vehicle Positions key in `TRANSPORTSTACK_API_KEY` in local `.env` or the host's environment settings, then restart/redeploy the server. ETA and journey keys do not configure GPS. `/vehicles.reason` distinguishes `missing_key`, `unauthorized`, timeout and provider failures. Connected feeds can also be empty or contain only stale positions; the tracker displays these states separately.
 - **Account writes return 403:** set `APP_ORIGIN` to the exact HTTPS origin. All account requests should use that same app origin.
 - **First visit is slow:** this is expected when a free Render instance wakes. Use an always-on instance if this delay is unacceptable.
 - **Old UI after a deploy:** reload the installed app. The service worker now updates static resources from the network and never caches account or transit API responses.

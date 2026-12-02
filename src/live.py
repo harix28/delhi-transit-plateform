@@ -125,9 +125,9 @@ def generate_simulated_vehicles(now: float):
     return vehicles
 
 
-def _unavailable(now):
+def _unavailable(now, reason="unavailable"):
     return {"source": "Live GPS unavailable", "available": False, "synthetic": False,
-            "feed_timestamp": None, "fetched_at": int(now), "vehicles": []}
+            "feed_timestamp": None, "fetched_at": int(now), "vehicles": [], "reason": reason}
 
 
 def _snapshot(now, refreshing=False):
@@ -153,7 +153,7 @@ def get_vehicles():
     try:
         if _cache is not None and now - _fetched < REFRESH_SECONDS:
             return _snapshot(now)
-        result = _unavailable(now)
+        result = _unavailable(now, "missing_key")
         key = os.getenv("TRANSPORTSTACK_API_KEY", "").strip()
         if key:
             try:
@@ -180,7 +180,7 @@ def get_vehicles():
                     age = now - timestamp if timestamp else None
                     rid = v.trip.route_id or ""
                     vid = v.vehicle.id or entity.id
-                    vehicles.append({"id": vid, "route_id": rid,
+                    vehicles.append({"id": vid, "route_id": rid, "route_short_name": names.get(rid, rid),
                         "display_route": clean_route_name(names.get(rid, rid)), "trip_id": v.trip.trip_id,
                         "lat": lat, "lon": lon, "timestamp": timestamp,
                         "stale": age is None or age > 300 or age < -60,
@@ -192,6 +192,14 @@ def get_vehicles():
                           "fetched_at": int(now), "vehicles": vehicles}
             except Exception as exc:
                 import logging
+                reason = "invalid_feed"
+                if isinstance(exc, httpx.HTTPStatusError):
+                    reason = "unauthorized" if exc.response.status_code in (401, 403) else "provider_error"
+                elif isinstance(exc, httpx.TimeoutException):
+                    reason = "timeout"
+                elif isinstance(exc, httpx.RequestError):
+                    reason = "network_error"
+                result = _unavailable(now, reason)
                 logging.getLogger("live").warning("Live feed unavailable (%s)", type(exc).__name__)
         elif load_config().get("synthetic", False):
             result = {"source": "Synthetic demo fleet", "available": True, "synthetic": True,

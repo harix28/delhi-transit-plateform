@@ -46,7 +46,7 @@ The saved evaluation reports 1,317,662 usable ticket records and 891,048 matched
 ```powershell
 .\.venv\Scripts\python.exe scripts/audit_crowding.py
 .\.venv\Scripts\python.exe -m pytest -q
-node --test tests/vehicle-motion.test.cjs
+node --test tests/vehicle-motion.test.cjs tests/live-tracker.test.cjs
 ```
 
 Unit/API tests verify software behavior, not predictive accuracy on real buses.

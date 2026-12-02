@@ -18,7 +18,7 @@ jobs:
       - run: pip install -r requirements.lock
       - run: python scripts/create_demo.py
       - run: python -m pytest -q
-      - run: node --test tests/vehicle-motion.test.cjs
+      - run: node --test tests/vehicle-motion.test.cjs tests/live-tracker.test.cjs
       - run: node --check frontend/rider.js
       - run: python scripts/check_runtime.py
   real-data-release:

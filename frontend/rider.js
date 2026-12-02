@@ -11,6 +11,8 @@ const box = document.createElement('div'); box.id = 'street-map'; $('map').repla
 const map = L.map(box, { zoomControl: false, preferCanvas: true }).setView([28.6315, 77.2167], 13);
 L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap contributors' }).addTo(map);
 const buses = L.layerGroup().addTo(map), stands = L.layerGroup().addTo(map), paths = L.layerGroup().addTo(map), hotspots = L.layerGroup().addTo(map);
+const matchesBusRoute = TransitTracker.matchesRoute;
+let feedState = {available: false};
 let vehicles = [], filter = null, sequence = 0; let activeBusType = 'all'; let hotspotsActive = false;
 
 function haversineM(lat1, lon1, lat2, lon2) {
@@ -33,6 +35,7 @@ let currentCrowdingKey = null;
 let currentCrowdingIsJourney = false;
 let showRouteOnMapGlobal = null;
 const routeStopsCache = new Map();
+const routeIdsCache = new Map();
 
 async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroundUpdate = false, crowdingContext = null) {
   currentTrackedVehicle = vehicle;
@@ -51,7 +54,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
   const rawRouteCode = routeName || (vehicle && vehicle.route_id) || routeId || 'BUS';
   const cleanR = formatRoute(rawRouteCode);
   const routeCode = cleanR || rawRouteCode;
-  const queryRoute = !vehicle && routeId === routeName && !String(routeId).startsWith('code:') ? 'code:' + routeId : (routeId || rawRouteCode);
+  const queryRoute = routeId === routeName && !String(routeId).startsWith('code:') ? (vehicle?.route_id || 'code:' + routeId) : (routeId || rawRouteCode);
   const busId = (vehicle && vehicle.id) ? ('Bus ' + vehicle.id) : ('Route ' + routeCode);
   const isAC = vehicle && vehicle.bus_type === 'ac';
 
@@ -134,6 +137,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
     if (!stops || !stops.length) {
       const data = await get('/transit/routes/' + encodeURIComponent(queryRoute) + '/stops');
       stops = data.stops || [];
+      routeIdsCache.set(queryRoute, data.route_id);
       if (stops.length) {
         routeStopsCache.set(queryRoute, stops);
       }
@@ -147,16 +151,8 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
     }
 
     // Filter all active buses on this route
-    const cleanQ = String(queryRoute).trim().toUpperCase();
-    const cleanC = String(routeCode).trim().toUpperCase();
-    const activeRouteBuses = vehicles.filter(v =>
-      !v.stale && (
-        v.route_id === cleanQ ||
-        v.route_id === cleanC ||
-        (v.route_id && String(v.route_id).toUpperCase() === cleanQ) ||
-        (v.route_id && String(v.route_id).toUpperCase() === cleanC)
-      )
-    );
+    const resolvedRoute = routeIdsCache.get(queryRoute) || queryRoute;
+    const activeRouteBuses = vehicles.filter(v => !v.stale && matchesBusRoute(v, resolvedRoute));
 
     // Reference point: pickup coordinates or user location
     let refLat = 28.6315, refLon = 77.2167;
@@ -190,7 +186,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
     if (fleetChipsEl) {
       fleetChipsEl.replaceChildren();
       if (!activeRouteBuses.length) {
-        fleetChipsEl.innerHTML = '<p class="fleet-empty-note">No live GPS broadcast right now. Showing scheduled route stops.</p>';
+        fleetChipsEl.append(element('p', feedState.available ? 'No fresh GPS positions on this route. Showing scheduled route stops.' : TransitTracker.feedMessage(feedState) + '. Showing scheduled route stops.'));
       } else {
         activeRouteBuses.forEach((b, idx) => {
           const isNearest = idx === 0;
@@ -236,7 +232,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
         }
       });
     } else {
-      const matchBus = vehicles.find(v => !v.stale && (v.route_id === queryRoute || v.route_id === routeCode));
+      const matchBus = vehicles.find(v => !v.stale && matchesBusRoute(v, routeIdsCache.get(queryRoute) || queryRoute));
       if (matchBus) {
         vehicle = matchBus;
         stops.forEach((s, idx) => {
@@ -528,7 +524,7 @@ function startAutoTrackerPolling() {
         currentTrackedVehicle = found && !found.stale ? found : null;
       } else if (currentTrackedRouteId || currentTrackedRouteName) {
         const rCode = currentTrackedRouteName || currentTrackedRouteId;
-        const found = vehicles.find(v => !v.stale && (v.route_id === currentTrackedRouteId || v.route_id === rCode));
+        const found = vehicles.find(v => !v.stale && matchesBusRoute(v, routeIdsCache.get($('bus-tracker-sheet')?.dataset.trackedRoute) || (currentTrackedRouteId === rCode ? 'code:' + rCode : currentTrackedRouteId)));
         currentTrackedVehicle = found && !found.stale ? found : null;
       }
       await openBusTracker(currentTrackedVehicle, currentTrackedRouteId, currentTrackedRouteName, currentTrackedSegments, true);
@@ -610,6 +606,8 @@ function closeBusTracker() {
   const btnText = $('tracker-map-btn-text');
   if (btnText) btnText.textContent = '🗺';
   stopAutoTrackerPolling();
+  filter = null;
+  paint();
   if (paths) paths.clearLayers();
   setTimeout(() => {
     if (typeof map !== 'undefined' && map.invalidateSize) {
@@ -640,7 +638,7 @@ if (trackerRefreshBtn) {
         currentTrackedVehicle = found && !found.stale ? found : null;
       } else if (currentTrackedRouteId || currentTrackedRouteName) {
         const rCode = currentTrackedRouteName || currentTrackedRouteId;
-        const found = vehicles.find(v => !v.stale && (v.route_id === currentTrackedRouteId || v.route_id === rCode));
+        const found = vehicles.find(v => !v.stale && matchesBusRoute(v, routeIdsCache.get($('bus-tracker-sheet')?.dataset.trackedRoute) || (currentTrackedRouteId === rCode ? 'code:' + rCode : currentTrackedRouteId)));
         currentTrackedVehicle = found && !found.stale ? found : null;
       }
       await openBusTracker(currentTrackedVehicle, currentTrackedRouteId, currentTrackedRouteName, currentTrackedSegments, true);
@@ -775,7 +773,8 @@ if (busSearchInput && busSearchResults) {
         const liveMatches = vehicles.filter(v =>
           !v.stale && (
             (v.id && String(v.id).toUpperCase().includes(q)) ||
-            (v.route_id && String(v.route_id).toUpperCase().includes(q))
+            (v.route_id && String(v.route_id).toUpperCase().includes(q)) ||
+            (v.display_route && String(v.display_route).toUpperCase().includes(q))
           )
         ).slice(0, 4);
 
@@ -859,7 +858,7 @@ if (busSearchInput && busSearchResults) {
 
           routeMatches.forEach(r => {
             const cleanR = formatRoute(r.route_short_name || r.route_id);
-            const activeBus = vehicles.find(v => !v.stale && (v.route_id === r.route_id || v.route_id === cleanR || v.route_id === r.route_short_name));
+            const activeBus = vehicles.find(v => !v.stale && matchesBusRoute(v, r.route_id));
             const item = element('div', '');
             item.className = 'bus-search-item';
             item.innerHTML = `
@@ -951,7 +950,7 @@ function paint() {
   if (filterBar) {
     if (filter) {
       filterBar.hidden = false;
-      const count = vehicles.filter(v => v.route_id === filter).length;
+      const count = vehicles.filter(v => !v.stale && matchesBusRoute(v, filter)).length;
       const filterText = $('filter-bar-text');
       if (filterText) filterText.textContent = `Route ${filter} (${count} live bus${count === 1 ? '' : 'es'})`;
     } else {
@@ -959,7 +958,7 @@ function paint() {
     }
   }
 
-  const fresh = vehicles.filter(v => !v.stale && (activeBusType === 'all' || v.bus_type === activeBusType) && (!filter || v.route_id === filter));
+  const fresh = vehicles.filter(v => !v.stale && (activeBusType === 'all' || v.bus_type === activeBusType) && (!filter || matchesBusRoute(v, filter)));
   const visibleIds = new Set();
 
   fresh.filter(v => bounds.contains([v.lat, v.lon])).forEach(v => {
@@ -1043,12 +1042,11 @@ let feedEtag = null;
 let feedRevision = 0;
 let feedSynthetic = false;
 function updateFeedStatus(data) {
+  feedState = data;
   feedSynthetic = !!data.synthetic;
-  const fresh = (data.vehicles || []).filter(v => !v.stale).length;
-  const feedTime = data.feed_timestamp ? new Intl.DateTimeFormat('en-IN', {timeZone: 'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).format(new Date(data.feed_timestamp * 1000)) : '';
-  const text = feedSynthetic ? 'Demo fleet · simulated' : data.available ? `${fresh} buses · GPS ${feedTime || 'available'}` : 'Live GPS unavailable';
+  const text = TransitTracker.feedMessage(data);
   safeSetText('full-map-fleet-count', text);
-  safeSetText('dataset-pill', feedSynthetic ? 'Demo' : data.available ? 'Live GPS' : 'GPS unavailable');
+  safeSetText('dataset-pill', feedSynthetic ? 'Demo' : data.available && data.vehicles?.some(v => !v.stale) ? 'Live GPS' : 'GPS unavailable');
   safeSetText('data-notice', feedSynthetic ? 'Simulated positions for demonstration' : data.source);
   let banner = $('feed-status');
   if (!banner) {
@@ -1056,7 +1054,7 @@ function updateFeedStatus(data) {
     $('bus-search-card').prepend(banner);
   }
   banner.textContent = text;
-  banner.title = data.synthetic ? 'Simulated demonstration positions' : 'Fresh reported GPS positions. Provider timestamp shown in India time.';
+  banner.title = data.reason === 'missing_key' ? 'The server needs an approved GPS feed key. ETA and journey keys are separate services.' : data.synthetic ? 'Simulated demonstration positions' : 'Only fresh reported GPS positions are shown.';
   document.querySelector('.app').dataset.feed = feedSynthetic ? 'demo' : data.available ? 'live' : 'unavailable';
 }
 async function refresh() {
@@ -1109,6 +1107,8 @@ async function drawFullRouteOnMap(routeId, routeName, activeBus) {
       get('/transit/routes/' + encodeURIComponent(qRoute) + '/stops').catch(() => ({ stops: [] }))
     ]);
 
+    filter = stopsRes?.route_id || shapeRes?.route_id || qRoute;
+    paint();
     const shapePaths = (shapeRes && shapeRes.paths) || [];
     const stopsList = (stopsRes && stopsRes.stops) || [];
 
@@ -1232,7 +1232,7 @@ async function drawFullRouteOnMap(routeId, routeName, activeBus) {
     }
 
     // 5. Fit bounds to full road path or stops
-    const allCoords = [];
+    const allCoords = vehicles.filter(v => !v.stale && matchesBusRoute(v, filter)).map(v => [v.lat, v.lon]);
     if (shapePaths.length > 0) {
       shapePaths.forEach(p => p.forEach(pt => allCoords.push(pt)));
     } else if (stopsList.length > 0) {
@@ -1982,7 +1982,7 @@ function renderMostSearchedRoutes() {
       btn.innerHTML = `<span class="chip-rt-badge">${r.code}</span><span class="chip-desc">${r.desc || r.code}</span>`;
       btn.onclick = () => {
         recordUserSearchedRoute(r.code, r.desc);
-        const activeBus = vehicles.find(v => !v.stale && (v.route_id === r.code));
+        const activeBus = vehicles.find(v => !v.stale && matchesBusRoute(v, 'code:' + r.code));
         openBusTracker(activeBus, r.code, r.code);
       };
       container.append(btn);
@@ -2003,7 +2003,7 @@ function renderMostSearchedRoutes() {
       btn.innerHTML = `<span class="chip-rt-badge">${r.code}</span><span class="chip-desc">${r.desc}</span>`;
       btn.onclick = () => {
         recordUserSearchedRoute(r.code, r.desc);
-        const activeBus = vehicles.find(v => !v.stale && (v.route_id === r.code));
+        const activeBus = vehicles.find(v => !v.stale && matchesBusRoute(v, 'code:' + r.code));
         openBusTracker(activeBus, r.code, r.code);
       };
       container.append(btn);
@@ -2151,14 +2151,7 @@ planButton.onclick = async () => {
       }
 
       // Filter all active buses on this route corridor
-      const cleanRoute = String(o.route).trim().toUpperCase();
-      const activeRouteBuses = vehicles.filter(v =>
-        !v.stale && (
-          v.route_id === cleanRoute ||
-          (v.route_id && String(v.route_id).toUpperCase() === cleanRoute) ||
-          (cleanRoute.startsWith(String(v.route_id || '').toUpperCase()))
-        )
-      );
+      const activeRouteBuses = vehicles.filter(v => !v.stale && matchesBusRoute(v, o.route_id || 'code:' + o.route));
 
       // Sort active buses by proximity to the pickup stop
       let refLat = 28.6315, refLon = 77.2167;
