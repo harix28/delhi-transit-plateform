@@ -119,6 +119,41 @@ def test_concurrent_refresh_keeps_last_positions_and_rechecks_age(monkeypatch):
     assert result["vehicles"][1]["stale"] is True
 
 
+def test_expired_feed_cache_refreshes_in_background_without_blocking_readers(monkeypatch):
+    import threading
+    started, release = threading.Event(), threading.Event()
+    workers = []
+    real_thread = threading.Thread
+    def make_thread(**kwargs):
+        worker = real_thread(**kwargs)
+        workers.append(worker)
+        return worker
+    def slow_refresh():
+        started.set()
+        assert release.wait(2)
+    monkeypatch.setattr(live.time, "time", lambda: 1000)
+    monkeypatch.setattr(live, "_fetched", 900)
+    monkeypatch.setattr(live, "_refresh_pending", threading.Event())
+    monkeypatch.setattr(live, "_cache", {"available": True, "vehicles": [
+        {"id":"fresh", "timestamp":990}, {"id":"old", "timestamp":600}]})
+    monkeypatch.setattr(live, "_refresh_vehicles", slow_refresh)
+    monkeypatch.setattr(live.threading, "Thread", make_thread)
+    try:
+        result = live.get_vehicles()
+        assert started.wait(1)
+        assert result["available"] is True
+        assert result["refreshing"] is True
+        assert result["vehicles"][0]["stale"] is False
+        assert result["vehicles"][1]["stale"] is True
+        assert live.get_vehicles()["vehicles"] == result["vehicles"]
+        assert len(workers) == 1
+    finally:
+        release.set()
+        for worker in workers:
+            worker.join(2)
+    assert not live._refresh_pending.is_set()
+
+
 def test_projected_shape_reads_keep_the_correct_route_and_stop_order(tmp_path):
     from src.routing.journeys import JourneyPlanner
     pd.DataFrame([

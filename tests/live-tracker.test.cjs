@@ -1,6 +1,9 @@
 const {test} = require('node:test');
 const assert = require('node:assert/strict');
 const {matchesRoute, feedMessage} = require('../frontend/live-tracker.js');
+const vm = require('node:vm');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const up = {route_id: '2206', route_short_name: '73UP', display_route: '73'};
 const down = {route_id: '2205', route_short_name: '73DOWN', display_route: '73'};
@@ -28,4 +31,33 @@ test('feed messages distinguish missing access, empty feeds, stale reports and d
   assert.match(feedMessage({available:true, vehicles:[{stale:true}]}), /outdated/);
   assert.match(feedMessage({available:true, vehicles:[{stale:false}, {stale:true}]}), /^1 bus ·/);
   assert.match(feedMessage({synthetic:true}), /simulated/);
+});
+
+test('tracker opens route details while historical crowding is still pending and ignores an obsolete response', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '../frontend/rider.js'), 'utf8');
+  const tracker = source.slice(source.indexOf('let currentTrackedVehicle'), source.indexOf('// Auto-Streaming Live Bus Tracker'));
+  let finishCrowding;
+  const pendingCrowding = new Promise(resolve => {finishCrowding = resolve;});
+  const node = () => ({textContent:'', dataset:{}, replaceChildren(){}, setAttribute(){}, querySelectorAll(){return [];}});
+  const nodes = Object.fromEntries(['bus-tracker-sheet','tracker-route-num','tracker-bus-reg','tracker-current-station','tracker-next-eta','stations-timeline-list','tracker-crowding-note'].map(id => [id,node()]));
+  nodes['bus-tracker-sheet'].hidden = true;
+  const requests = [];
+  const context = vm.createContext({Intl, URLSearchParams, Map,
+    $: id => nodes[id], element: () => node(), formatRoute: String,
+    safeSetText: (id,text) => {nodes[id].textContent=text;},
+    history:{pushState(){}},
+    get: url => {requests.push(url); return url.startsWith('/crowding/') ? pendingCrowding : Promise.resolve({route_id:'2206',stops:[]});}
+  });
+  vm.runInContext(tracker, context);
+  let completed = false;
+  const opening = context.openBusTracker({id:'BUS1',route_id:'2206',timestamp:1000}, '2206', '73').then(() => {completed=true;});
+  await new Promise(setImmediate);
+  assert.equal(completed,true,'station loading must not await historical crowding');
+  assert.equal(nodes['tracker-route-num'].textContent,'73');
+  assert.ok(requests.some(url => url.startsWith('/transit/routes/2206/stops')));
+  nodes['bus-tracker-sheet'].dataset.trackedRoute = 'another-route';
+  finishCrowding({segments:[{level:'seats'}],coverage:1,confidence:'high'});
+  await opening;
+  await new Promise(setImmediate);
+  assert.equal(vm.runInContext('currentTrackedSegments',context),null,'old crowding must not overwrite a different route');
 });

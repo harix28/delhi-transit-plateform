@@ -82,6 +82,8 @@ docker run --rm -p 8000:8000 --env-file .env delhi-transit
 
 Live-map responsiveness: the browser checks every 2 seconds using conditional requests, and the shared backend checks the provider every 10 seconds by default (`TRANSIT_FEED_REFRESH_SECONDS`, minimum 5; adjust to your provider quota). Unchanged responses return HTTP 304. Markers ease to newly reported coordinates over 700 ms and never extrapolate beyond confirmed GPS samples. This does not provide millisecond GPS measurements; accuracy and freshness depend on the provider and vehicle timestamps.
 
+After the first GPS fetch, expired feed caches refresh in one background worker while requests receive the last snapshot immediately. Positions older than five minutes are still marked stale. The first fetch after a process restart can wait for the provider. Route trackers load station/GPS details independently of historical crowding; late crowding responses update the active timeline without delaying its initial display.
+
 Before deployment, run `python scripts/check_runtime.py` with the real dataset selected. `/readyz` requires crowding and a queryable timetable for real data; `/livez` checks only process liveness. A bounded journey workload is available through `scripts/smoke_test.py`. See [phases 2–4](output/PHASES_2_TO_4.md) for usage and verification limits. Docker, Render and CI use the pinned `requirements.lock` file.
 
 ## Approved ETA and journey services

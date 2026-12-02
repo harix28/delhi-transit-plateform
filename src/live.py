@@ -11,6 +11,8 @@ from google.transit import gtfs_realtime_pb2
 
 URL = "https://dts-backend.transportstack.in/api/dataset/otd/get-file?agency=delhi-buses&category=realtime_gtfs&filename=VehiclePositions.pb"
 _lock = threading.Lock()
+_refresh_pending = threading.Event()
+_refresh_guard = threading.Lock()
 _cache = None
 _fetched = 0
 _sim_coords = None
@@ -143,6 +145,28 @@ def _snapshot(now, refreshing=False):
 
 
 def get_vehicles():
+    now = time.time()
+    if _cache is None:
+        return _refresh_vehicles()
+    if now - _fetched >= REFRESH_SECONDS:
+        # Serve the last report immediately while one worker contacts the provider.
+        # _snapshot still expires individual positions after five minutes.
+        with _refresh_guard:
+            if not _refresh_pending.is_set() and not _lock.locked():
+                _refresh_pending.set()
+                threading.Thread(target=_background_refresh, daemon=True).start()
+        return _snapshot(now, refreshing=True)
+    return _snapshot(now)
+
+
+def _background_refresh():
+    try:
+        _refresh_vehicles()
+    finally:
+        _refresh_pending.clear()
+
+
+def _refresh_vehicles():
     global _cache, _fetched
     now = time.time()
     if _cache is not None and now - _fetched < REFRESH_SECONDS:

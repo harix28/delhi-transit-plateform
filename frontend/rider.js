@@ -77,14 +77,19 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
   const crowdDepart = currentCrowdingContext?.depart || new Date().toISOString();
   const indiaSlot = new Intl.DateTimeFormat('sv-SE', {timeZone:'Asia/Kolkata',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(crowdDepart));
   const crowdKey = queryRoute + ':' + indiaSlot.slice(0,14) + (Number(indiaSlot.slice(-2)) < 30 ? '00' : '30');
+  let crowdingRequest = null;
   if (!currentCrowdingIsJourney && currentCrowdingKey !== crowdKey) {
     currentCrowdingKey = crowdKey;
     currentTrackedSegments = null;
-    try {
-      const cRes = await get('/crowding/route/' + encodeURIComponent(queryRoute) + '?' + new URLSearchParams({depart:crowdDepart}));
-      currentTrackedSegments = cRes.segments || [];
-      currentCrowdingContext = {coverage:cRes.coverage, confidence:cRes.confidence};
-    } catch (_) { currentCrowdingContext = {coverage:0,confidence:'low'}; }
+    // GPS and station details must not wait for historical crowding.
+    crowdingRequest = get('/crowding/route/' + encodeURIComponent(queryRoute) + '?' + new URLSearchParams({depart:crowdDepart}))
+      .catch(() => ({segments: [], coverage: 0, confidence: 'low'}))
+      .then(cRes => {
+        if (sheet.hidden || currentCrowdingKey !== crowdKey || sheet.dataset.trackedRoute !== String(queryRoute)) return false;
+        currentTrackedSegments = cRes.segments || [];
+        currentCrowdingContext = {coverage:cRes.coverage, confidence:cRes.confidence};
+        return true;
+      });
   }
   let crowdNote = $('tracker-crowding-note');
   if (!crowdNote) { crowdNote=element('p',''); crowdNote.id='tracker-crowding-note'; sheet.querySelector('.tracker-header').after(crowdNote); }
@@ -142,6 +147,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
         routeStopsCache.set(queryRoute, stops);
       }
     }
+    if (sheet.hidden || sheet.dataset.trackedRoute !== String(queryRoute)) return;
 
     if (!stops.length) {
       if (currentStationEl) currentStationEl.textContent = 'Route details available';
@@ -260,6 +266,12 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
       }
     }
 
+    const crowdMap = new Map();
+    for (const seg of currentTrackedSegments || []) {
+      if (seg.from) crowdMap.set(String(seg.from).trim().toLowerCase(), seg.level);
+      if (seg.to) crowdMap.set(String(seg.to).trim().toLowerCase(), seg.level);
+    }
+
     // IN-PLACE SMOOTH UPDATE: If the sheet is already open with the full stop list, update in place!
     const existingNodes = listEl ? listEl.querySelectorAll('.station-node') : [];
     if (isAlreadyOpen && existingNodes.length === stops.length) {
@@ -298,6 +310,13 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
 
         const badgesWrap = node.querySelector('.station-badges-wrap');
         if (badgesWrap) {
+          const level = crowdMap.get(String(stops[idx].stop_name).trim().toLowerCase());
+          let tag = badgesWrap.querySelector('.station-crowd-tag');
+          if (level) {
+            if (!tag) { tag = element('span', ''); badgesWrap.prepend(tag); }
+            tag.className = 'station-crowd-tag ' + level;
+            tag.textContent = '● ' + ({seats:'Seats likely', standing:'Standing', crowded:'Crowded'}[level] || 'Unobserved');
+          } else if (tag) { tag.remove(); }
           const oldStatusPill = badgesWrap.querySelector('.station-status-pill');
           if (oldStatusPill) oldStatusPill.remove();
 
@@ -331,14 +350,6 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
       if (listEl) {
         listEl.replaceChildren();
 
-        // Build crowd level lookup from journey segments if available
-        const crowdMap = new Map();
-        if (Array.isArray(currentTrackedSegments)) {
-          currentTrackedSegments.forEach(seg => {
-            if (seg.from) crowdMap.set(String(seg.from).trim().toLowerCase(), seg.level);
-            if (seg.to) crowdMap.set(String(seg.to).trim().toLowerCase(), seg.level);
-          });
-        }
 
         stops.forEach((stop, idx) => {
           const isPassed = idx < currentIdx;
@@ -490,6 +501,13 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
     }
 
     startAutoTrackerPolling();
+    if (crowdingRequest) {
+      crowdingRequest.then(updated => {
+        if (updated && !sheet.hidden && currentCrowdingKey === crowdKey && sheet.dataset.trackedRoute === String(queryRoute)) {
+          return openBusTracker(currentTrackedVehicle, routeId, routeName, currentTrackedSegments, true);
+        }
+      }).catch(() => {});
+    }
   } catch (err) {
     if (currentStationEl) currentStationEl.textContent = 'Route details';
     if (nextEtaEl) nextEtaEl.textContent = 'Timeline will update when route details are loaded.';
@@ -934,8 +952,8 @@ if (splashEl) {
     }, 550);
   }
 
-  // Auto-dismiss smoothly after exactly 2 seconds
-  const splashTimer = setTimeout(dismissSplash, 2000);
+  // Keep the welcome animation brief so the planner is usable immediately.
+  const splashTimer = setTimeout(dismissSplash, 150);
   splashEl.addEventListener('click', dismissSplash);
 }
 
