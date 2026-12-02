@@ -21,3 +21,17 @@ jobs:
       - run: node --test tests/vehicle-motion.test.cjs
       - run: node --check frontend/rider.js
       - run: python scripts/check_runtime.py
+  real-data-release:
+    runs-on: ubuntu-latest
+    env:
+      TRANSIT_CONFIG: config.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: requirements.lock
+      - run: pip install -r requirements.lock
+      - run: python scripts/prepare_deploy.py
+      - run: python scripts/check_runtime.py --functional --memory-limit-mib 480

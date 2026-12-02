@@ -215,3 +215,42 @@ def test_real_dataset_can_request_etas_without_changing_timetable_responses(clie
         "available":True,"source":"Transport Stack ETA","predictions":[{"vehicle_id":"BUS1","minutes":3}]})
     assert client.get("/transit/stops/A/etas").json()["predictions"][0]["minutes"] == 3
     assert client.get("/transit/stops/A/departures").json()["source"] == "Timetable unavailable"
+
+
+def test_crowding_top_keeps_late_high_values_and_filters_across_batches(client):
+    from pathlib import Path
+    path = Path(main.cfg["paths"]["processed"]) / "crowding.parquet"
+    rows = pd.read_parquet(path).iloc[[0]].copy()
+    frame = pd.concat([rows] * 16400, ignore_index=True)
+    frame["ratio"] = .1
+    frame.loc[16390,"ratio"] = 7
+    frame.loc[16391,["ratio","confidence"]] = [9,"low"]
+    frame.loc[16392,["ratio","day_type"]] = [11,"weekend"]
+    frame.to_parquet(path,index=False)
+    result = client.get("/crowding/top",params={"limit":1,"min_confidence":"high"})
+    assert result.status_code == 200
+    assert result.json()["items"][0]["ratio"] == 7
+
+
+def test_health_reports_missing_host_configuration_without_exposing_secrets(client, monkeypatch):
+    for name in ["TRANSPORTSTACK_API_KEY","TRANSPORTSTACK_ETA_API_KEY","TRANSPORTSTACK_JOURNEY_API_KEY",
+                 "SUPABASE_URL","SUPABASE_PUBLISHABLE_KEY"]:
+        monkeypatch.delenv(name,raising=False)
+    assert not any(client.get("/health").json()["services"].values())
+    monkeypatch.setenv("TRANSPORTSTACK_ETA_API_KEY","private-eta-test-value")
+    monkeypatch.setenv("RENDER_GIT_COMMIT","release-test-sha")
+    response = client.get("/health")
+    assert response.json()["services"]["eta_configured"] is True
+    assert response.json()["revision"] == "release-test-sha"
+    assert "private-eta-test-value" not in response.text
+
+
+def test_render_origin_is_used_for_account_writes_behind_https_proxy(client, monkeypatch):
+    monkeypatch.delenv("APP_ORIGIN",raising=False)
+    monkeypatch.setenv("RENDER_EXTERNAL_URL","https://transit-test.onrender.com")
+    # Logout needs no account provider; it still enforces the same-origin check.
+    assert client.post("/auth/logout",headers={"origin":"https://transit-test.onrender.com"}).status_code == 200
+    assert client.post("/auth/logout",headers={"origin":"https://other.example"}).status_code == 403
+    monkeypatch.setenv("APP_ORIGIN","https://custom.example/")
+    assert client.post("/auth/logout",headers={"origin":"https://transit-test.onrender.com"}).status_code == 403
+    assert client.post("/auth/logout",headers={"origin":"https://custom.example"}).status_code == 200

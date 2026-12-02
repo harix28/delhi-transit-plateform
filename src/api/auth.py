@@ -22,9 +22,15 @@ def settings():
 
 def same_origin(request: Request):
     origin = request.headers.get("origin")
-    expected = os.getenv("APP_ORIGIN", str(request.base_url).rstrip("/"))
+    expected = app_origin(request)
     if not origin or origin != expected or request.headers.get("sec-fetch-site") == "cross-site":
         raise HTTPException(403, "Request must come from this app.")
+
+
+def app_origin(request: Request):
+    # Render terminates HTTPS before forwarding to the app. Use its trusted
+    # platform URL when a custom origin has not been configured explicitly.
+    return (os.getenv("APP_ORIGIN") or os.getenv("RENDER_EXTERNAL_URL") or str(request.base_url)).rstrip("/")
 
 
 async def provider(method, path, payload=None, token=None):
@@ -95,7 +101,7 @@ async def verify(body: Verification, request: Request, response: Response):
     data = await provider("POST", "verify", {**body.address(), "token": body.code,
                           "type": "email" if body.method == "email" else "sms"})
     response.set_cookie(COOKIE, data["access_token"], httponly=True, samesite="strict",
-                        secure=urlsplit(os.getenv("APP_ORIGIN", str(request.base_url))).scheme == "https",
+                        secure=urlsplit(app_origin(request)).scheme == "https",
                         max_age=min(int(data.get("expires_in", 3600)), 86400), path="/auth")
     response.headers["Cache-Control"] = "no-store"
     return {"user": public_user(data["user"])}

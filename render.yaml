@@ -11,3 +11,7 @@ services:
         value: config.yaml
       - key: PYTHON_VERSION
         value: 3.12.14
+      - key: TRANSPORTSTACK_ETA_API_KEY
+        sync: false
+      - key: TRANSPORTSTACK_JOURNEY_API_KEY
+        sync: false

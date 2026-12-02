@@ -76,7 +76,18 @@ def health(response: Response):
     p = planner
     if p is None:
         response.status_code = 503
+    from src.api.auth import settings as account_settings
+    try:
+        account_settings()
+        accounts_configured = True
+    except HTTPException:
+        accounts_configured = False
     return {"status": "ok" if p is not None else "not_ready", "ready": p is not None,
+            "revision": os.getenv("RENDER_GIT_COMMIT"),
+            "services": {"gps_configured": bool(os.getenv("TRANSPORTSTACK_API_KEY", "").strip()),
+                         "eta_configured": bool(os.getenv("TRANSPORTSTACK_ETA_API_KEY", "").strip()),
+                         "journey_configured": bool(os.getenv("TRANSPORTSTACK_JOURNEY_API_KEY", "").strip()),
+                         "accounts_configured": accounts_configured},
             "dataset": cfg.get("dataset", "local"), "synthetic": cfg.get("synthetic", False),
             "timezone": "Asia/Kolkata", "direct_routes_only": False,
             "timetable_available": p is not None and p.schedule is not None,
@@ -187,13 +198,19 @@ def top_crowded(day_type: Literal["weekday", "weekend"] = "weekday",
     try:
         import pyarrow.parquet as pq
         import pandas as pd
-        table = pq.read_table(
-            cpath,
-            filters=[("day_type", "==", day_type)]
-        )
-        f = table.to_pandas()
-        f = f[f.confidence.map(CONF_RANK) >= CONF_RANK[min_confidence]]
-        f = f.sort_values("ratio", ascending=False).head(limit)
+        # Keep only a batch and the best rows in memory. Converting the whole
+        # historical table to pandas can exceed a small hosting instance's RAM.
+        parquet = pq.ParquetFile(cpath)
+        columns = [name for name in ["route_id", "route_short", "direction_id", "seg", "day_type",
+            "half_hour", "load_est", "ratio", "level", "confidence"] if name in parquet.schema.names]
+        f = pd.DataFrame()
+        for batch in parquet.iter_batches(batch_size=16384, columns=columns, use_threads=False):
+            chunk = batch.to_pandas()
+            chunk = chunk[(chunk.day_type == day_type) &
+                          (chunk.confidence.map(CONF_RANK) >= CONF_RANK[min_confidence])]
+            candidates = chunk.nlargest(limit, "ratio")
+            if not candidates.empty:
+                f = pd.concat([f, candidates], ignore_index=True).nlargest(limit, "ratio")
     except Exception:
         logging.exception("Unable to read crowding data")
         raise HTTPException(503, "Crowding data is unavailable")

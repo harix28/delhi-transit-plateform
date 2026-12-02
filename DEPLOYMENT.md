@@ -117,3 +117,40 @@ Provider errors and failed authentication produce explicit unavailable responses
 raw upstream errors and credentials are not relayed to the browser. The initial
 live validation saw both a temporary journey-service HTTP 503 and a later valid
 v2 itinerary response, so upstream availability can vary.
+
+## When a feature works locally but not on Render
+
+Check `/health` and `/readyz` first. `/health.services` reports whether GPS, ETA,
+journey-planner and account configuration is present, without exposing values.
+`revision` reports Render's deployed Git commit, so you can distinguish an older
+deployment from a newer source commit.
+
+For the existing service, add `TRANSPORTSTACK_ETA_API_KEY` and
+`TRANSPORTSTACK_JOURNEY_API_KEY` under **Environment**, using the separately approved
+values. Save and redeploy. The local ignored `.env` is intentionally absent from
+GitHub and Render. New Blueprint installations prompt for these secrets through
+`sync: false`; adding those declarations does not populate secrets on an existing
+service. See [Render's secret-variable rules](https://render.com/docs/blueprint-spec#prompting-for-secret-values).
+
+GPS requires its own approved `TRANSPORTSTACK_API_KEY`. Accounts require valid
+Supabase URL/key and configured message delivery. Missing optional services do
+not disable guest timetable planning. `APP_ORIGIN` remains the override for custom
+domains; otherwise the account adapter uses Render's trusted `RENDER_EXTERNAL_URL`
+to handle HTTPS termination correctly.
+
+Crowding diagnostics now scans the Parquet file in bounded batches and keeps
+only the highest-ranked requested rows. Previously, converting the entire
+historical table to pandas produced an observed local process peak around
+596 MiB. A fresh process with the bounded implementation peaked around 442 MiB
+while exercising diagnostics and a direct journey. These Windows measurements
+do not guarantee production memory use under concurrent traffic.
+
+The release workflow now restores the real timetable and runs:
+
+```text
+python scripts/check_runtime.py --functional --memory-limit-mib 480
+```
+
+This Linux check verifies static assets, stop search, a scheduled Delhi journey,
+crowding diagnostics and peak process memory. Optional credentials are not
+required for this check, and it makes no authenticated external service calls.
