@@ -51,6 +51,8 @@ node --test tests/vehicle-motion.test.cjs
 
 Unit/API tests verify software behavior, not predictive accuracy on real buses.
 
+The [Phase 2 evidence review](output/PHASE2_EVIDENCE.md) reconciles saved evaluation artifacts, documents fresh structural screening of the organizer's ticket archive, and lists the remaining field-validation work. Reproduce the saved-aggregate checks with `python scripts/phase2_evidence.py --config config.yaml`; add `--tickets data/raw/tickets/October-Delhi.csv.zip` for checksum-verified raw screening. This does not retrain the model or establish independently measured occupancy accuracy.
+
 ## API
 
 - `/health`: readiness, selected dataset and timetable/speed-data availability.

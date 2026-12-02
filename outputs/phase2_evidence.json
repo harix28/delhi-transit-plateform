@@ -1,0 +1,299 @@
+{
+  "generated_at": "2026-12-02T14:08:11.088998+05:30",
+  "saved_evidence": {
+    "scope": "Cross-check of saved evaluation aggregates; original holdout rows and raw model rerun are not reproduced by these checks",
+    "checks": [
+      {
+        "name": "Train and test records reconcile",
+        "passed": true
+      },
+      {
+        "name": "Saved matching rate reconciles",
+        "passed": true
+      },
+      {
+        "name": "Route matching totals reconcile",
+        "passed": true
+      },
+      {
+        "name": "Route matching rows are valid",
+        "passed": true
+      },
+      {
+        "name": "Route holdout bin counts reconcile",
+        "passed": true
+      },
+      {
+        "name": "Route-weighted MAE reconciles",
+        "passed": true
+      },
+      {
+        "name": "Route-weighted agreement reconciles",
+        "passed": true
+      },
+      {
+        "name": "Train and test label distributions reconcile",
+        "passed": true
+      },
+      {
+        "name": "Prior audit metrics reconcile",
+        "passed": true
+      },
+      {
+        "name": "Configured scaling/capacity match the saved audit",
+        "passed": true
+      },
+      {
+        "name": "Configured uplift sensitivity row reconciles",
+        "passed": true
+      }
+    ],
+    "consistent": true,
+    "usable_records": 1317662,
+    "matched_records": 891048,
+    "unmatched_usable_records": 426614,
+    "match_rate": 0.6762341177024154,
+    "evaluated_bins": 78588,
+    "test_bins": 849259,
+    "evaluated_test_bin_fraction": 0.09253714120191837,
+    "mae_scaled_ticket_load": 7.528671679465522,
+    "rmse_scaled_ticket_load": 10.535766238431206,
+    "label_agreement": 0.7281009823382705,
+    "training_majority_label": "seats",
+    "majority_baseline_agreement": 0.5975975975975976,
+    "agreement_gain_percentage_points": 13.050338474067292,
+    "configured_uplift": 20.0,
+    "capacity_assumptions": {
+      "seated": 35,
+      "total": 65
+    },
+    "route_day_groups": 888,
+    "groups_with_fewer_than_20_evaluated_bins": 386,
+    "largest_error_contributors": [
+      {
+        "route_short_train": "717ADOWN",
+        "direction_id": 0,
+        "day_type": "weekday",
+        "evaluated_bins": 1236,
+        "mae_scaled_ticket_load": 12.6860850232,
+        "label_agreement": 0.677184466,
+        "weighted_abs_error": 15680.0010887001
+      },
+      {
+        "route_short_train": "717AUP",
+        "direction_id": 0,
+        "day_type": "weekday",
+        "evaluated_bins": 1244,
+        "mae_scaled_ticket_load": 9.8048946489,
+        "label_agreement": 0.6889067524,
+        "weighted_abs_error": 12197.288943202
+      },
+      {
+        "route_short_train": "717BDOWN",
+        "direction_id": 0,
+        "day_type": "weekday",
+        "evaluated_bins": 859,
+        "mae_scaled_ticket_load": 12.5058327986,
+        "label_agreement": 0.6542491269,
+        "weighted_abs_error": 10742.510373966
+      },
+      {
+        "route_short_train": "729DOWN",
+        "direction_id": 0,
+        "day_type": "weekday",
+        "evaluated_bins": 1188,
+        "mae_scaled_ticket_load": 8.3209708855,
+        "label_agreement": 0.6304713805,
+        "weighted_abs_error": 9885.3134120106
+      },
+      {
+        "route_short_train": "764UP",
+        "direction_id": 0,
+        "day_type": "weekday",
+        "evaluated_bins": 1614,
+        "mae_scaled_ticket_load": 5.7353702315,
+        "label_agreement": 0.7180916976,
+        "weighted_abs_error": 9256.8875536698
+      },
+      {
+        "route_short_train": "764DOWN",
+        "direction_id": 0,
+        "day_type": "weekday",
+        "evaluated_bins": 1418,
+        "mae_scaled_ticket_load": 6.3738016764,
+        "label_agreement": 0.6911142454,
+        "weighted_abs_error": 9038.0507771397
+      },
+      {
+        "route_short_train": "717UP",
+        "direction_id": 0,
+        "day_type": "weekday",
+        "evaluated_bins": 722,
+        "mae_scaled_ticket_load": 12.4907594931,
+        "label_agreement": 0.6703601108,
+        "weighted_abs_error": 9018.3283540165
+      },
+      {
+        "route_short_train": "717BUP",
+        "direction_id": 0,
+        "day_type": "weekday",
+        "evaluated_bins": 730,
+        "mae_scaled_ticket_load": 12.0552544042,
+        "label_agreement": 0.6808219178,
+        "weighted_abs_error": 8800.335715053
+      }
+    ],
+    "train_patterns": [
+      {
+        "day_type": "weekday",
+        "morning_08_10": 27.79712994578268,
+        "midday_12_15": 24.960229149402302,
+        "evening_17_20": 26.959164577204056,
+        "midday_drop_from_morning_pct": 10.205732756992003,
+        "midday_drop_from_evening_pct": 7.414678678478048
+      },
+      {
+        "day_type": "weekend",
+        "morning_08_10": 26.850720038934327,
+        "midday_12_15": 26.13546460546329,
+        "evening_17_20": 26.98961132759723,
+        "midday_drop_from_morning_pct": 2.6638221710028387,
+        "midday_drop_from_evening_pct": 3.1647240553648315
+      }
+    ],
+    "holdout_patterns": [
+      {
+        "day_type": "weekday",
+        "morning_08_10": 29.154770241088862,
+        "midday_12_15": 25.626476719522234,
+        "evening_17_20": 28.649454146006743,
+        "midday_drop_from_morning_pct": 12.101942469071759,
+        "midday_drop_from_evening_pct": 10.55160566438178
+      },
+      {
+        "day_type": "weekend",
+        "morning_08_10": 28.536427843450834,
+        "midday_12_15": 27.85510641162145,
+        "evening_17_20": 28.66375771721305,
+        "midday_drop_from_morning_pct": 2.3875498207661994,
+        "midday_drop_from_evening_pct": 2.8211629248665826
+      }
+    ],
+    "uplift_sensitivity": [
+      {
+        "uplift_assumption": 1,
+        "mae_scaled_ticket_load": 0.376433584,
+        "label_agreement": 1.0,
+        "test_seats_fraction": 1.0,
+        "test_standing_fraction": 0.0,
+        "test_crowded_fraction": 0.0
+      },
+      {
+        "uplift_assumption": 5,
+        "mae_scaled_ticket_load": 1.8821679199,
+        "label_agreement": 0.9996818853,
+        "test_seats_fraction": 0.9996691607,
+        "test_standing_fraction": 0.0003308393,
+        "test_crowded_fraction": 0.0
+      },
+      {
+        "uplift_assumption": 10,
+        "mae_scaled_ticket_load": 3.7643358397,
+        "label_agreement": 0.9635440525,
+        "test_seats_fraction": 0.9557311549,
+        "test_standing_fraction": 0.0434926452,
+        "test_crowded_fraction": 0.0007761999
+      },
+      {
+        "uplift_assumption": 20,
+        "mae_scaled_ticket_load": 7.5286716795,
+        "label_agreement": 0.7281009823,
+        "test_seats_fraction": 0.5975975976,
+        "test_standing_fraction": 0.3421896473,
+        "test_crowded_fraction": 0.0602127551
+      },
+      {
+        "uplift_assumption": 25,
+        "mae_scaled_ticket_load": 9.4108395993,
+        "label_agreement": 0.6566015168,
+        "test_seats_fraction": 0.3828319845,
+        "test_standing_fraction": 0.4906728763,
+        "test_crowded_fraction": 0.1264951392
+      }
+    ],
+    "independent_occupancy_validation": "not_available",
+    "warnings": [
+      "Agreement is against ticket-derived targets, not independently counted onboard passengers.",
+      "Metrics describe the qualified overlapping bins; they do not cover the full test grid.",
+      "20x uplift and capacity thresholds remain assumptions, not field calibration.",
+      "Time-window means are conditional on observed segment bins; they are not total ridership or independently verified peak patterns."
+    ]
+  },
+  "organizer_data_url": "https://pub-091bd9e794bb4877b10b29e6df80f065.r2.dev/2026-10/October-Delhi.csv.zip",
+  "organizer_checksum_url": "https://pub-091bd9e794bb4877b10b29e6df80f065.r2.dev/2026-10/SHA256SUMS",
+  "source_sha256": {
+    "evaluation.json": "f9d09ca0212d865f4e7b7a328ef72748632745f049c122ad4f523b960eedb67e",
+    "validation_audit.json": "05d1dfc6f607b1cace9e840290f3c5425c68fa38d2843116f6c70a00d8744f82",
+    "route_match_quality.csv": "0d27579103536ded6c550e899031586f7c7ce74d1da69ab7f2bd7d801796029d",
+    "route_holdout_diagnostics.csv": "17c1f62441f869127eca5629caaca77388023de5bb2eb71fd31c6c2ebe065b59",
+    "train_time_patterns.csv": "d4bd4a59ee3b7e6cdc9493cae6f961c829912a74895d6a6332ecadc92968ae71",
+    "holdout_time_patterns.csv": "e15b836096715e8dcc356bc8fc575c58c99b3b749d3c446ae8dc732274a9221a",
+    "uplift_sensitivity.csv": "53e7b0f47e1f8ebfe333996fc9f24a86493a547a092d2021217c135f0ec0f039"
+  },
+  "model_snapshot": {
+    "rows": 1642871,
+    "sha256": "df8e1b4878b662d809b24205496ecd528b858f01c6714fccf125829b7e6f37f1"
+  },
+  "raw_screening": {
+    "source_records": 2559899,
+    "eligible_records": 1317664,
+    "before_cutoff": 1006494,
+    "at_or_after_cutoff": 311170,
+    "missing_vehicle_records_overall": 1242167,
+    "passenger_counts_defaulted_or_clipped": 0,
+    "eligible_without_fractional_seconds": 2,
+    "sequential_exclusions": {
+      "invalid_timestamp": 0,
+      "missing_route_or_stop": 0,
+      "missing_vehicle": 1242167,
+      "same_normalized_stop": 68
+    },
+    "eligible_records_by_date": {
+      "2026-10-01": 45651,
+      "2026-10-02": 21585,
+      "2026-10-03": 38238,
+      "2026-10-04": 24521,
+      "2026-10-05": 48801,
+      "2026-10-06": 40120,
+      "2026-10-07": 49433,
+      "2026-10-08": 50382,
+      "2026-10-09": 49118,
+      "2026-10-10": 35252,
+      "2026-10-11": 23948,
+      "2026-10-12": 46227,
+      "2026-10-13": 49636,
+      "2026-10-14": 49905,
+      "2026-10-15": 49604,
+      "2026-10-16": 48529,
+      "2026-10-17": 44745,
+      "2026-10-18": 29828,
+      "2026-10-19": 46192,
+      "2026-10-20": 27805,
+      "2026-10-21": 47566,
+      "2026-10-22": 48684,
+      "2026-10-23": 48208,
+      "2026-10-24": 42516,
+      "2026-10-25": 27511,
+      "2026-10-26": 46791,
+      "2026-10-27": 51116,
+      "2026-10-28": 50445,
+      "2026-10-29": 45755,
+      "2026-10-30": 46004,
+      "2026-10-31": 43548
+    },
+    "eligible_fraction": 0.5147328078178084,
+    "scope": "Raw structural screening with mixed-format timestamp parsing; no trip reconstruction, stop matching or model fitting in this pass"
+  },
+  "ticket_archive_sha256": "3b0d051b13a7082697df1c0f03140611350e50b574b44e21d1fb62d4f23df7be",
+  "raw_screening_reconciles": false
+}
