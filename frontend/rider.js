@@ -2281,6 +2281,13 @@ planButton.onclick = async () => {
       `;
 
       card.innerHTML = html;
+      const detail = element('details', ''); detail.className = 'journey-details';
+      detail.onclick = event => event.stopPropagation();
+      detail.append(element('summary', 'Schedule & crowding details'));
+      for (const selector of ['.journey-time-basis', '.crowding-reliability', '.crowding-disclaimer', '.journey-fleet-banner']) {
+        const section = card.querySelector(selector); if (section) detail.append(section);
+      }
+      card.querySelector('.journey-card-actions-single').before(detail);
       card.querySelectorAll('.stop-name, .leg-step-stops, .leg-step-route, .smart-route-badge, .smart-rec-badge, .smart-chip, .journey-time-basis, .smart-transfer-info, .leg-transfer-divider').forEach(el => { el.title = el.textContent.trim(); });
       const reliability = card.querySelector('.crowding-reliability');
       if (reliability) reliability.setAttribute('aria-label', `Historical ticket estimates: ${Math.round((o.crowding_coverage || 0)*100)} percent stretch coverage; ${o.confidence || 'low'} sample-count confidence. Not a seat guarantee.`);
@@ -2448,6 +2455,9 @@ planButton.onclick = async () => {
     journeyOutput.textContent = e.message;
   } finally {
     planButton.disabled = false;
+    if (document.querySelector('.app').dataset.screen === 'plan' && $('location-search-screen').hidden) {
+      journeyOutput.scrollIntoView({block: 'start'});
+    }
   }
 };
 
