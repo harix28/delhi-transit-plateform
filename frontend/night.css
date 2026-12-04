@@ -1,0 +1,276 @@
+/* Delhi after dark. Shared surfaces, distinct screen accents, readable transit states. */
+:root { color-scheme: dark; --night: #0b1020; --panel: #151e33; --raised: #1c2942; --line: #30405e; --ink: #f1f5ff; --muted: #b2c0d8; --blue: #9bb8ff; --coral: #ffb29e; --teal: #76e4cf; --violet: #cbb3ff; }
+html, body { background: #070b15; color: var(--ink); }
+body { font-family: 'Segoe UI', system-ui, sans-serif; }
+body .app { --accent: var(--blue); --tint: #1c2c50; background: var(--night); color: var(--ink); border-color: var(--line); box-shadow: 0 0 100px #0005; }
+.app[data-screen=fare] { --accent: var(--coral); --tint: #3c2530; }
+.app[data-screen=nearby], .app[data-screen=map] { --accent: var(--teal); --tint: #143a3c; }
+.app[data-screen=profile], .app[data-screen=saved], .app[data-screen=help] { --accent: var(--violet); --tint: #30264d; }
+.app .nearby-sheet, .app #screen-panels > .full-screen, .app .map-panel { background: var(--night); color: var(--ink); }
+.app h1, .app h2, .app h3, .app h4, .app strong { color: inherit; }
+.app .full-screen { padding: max(22px, env(safe-area-inset-top)) 20px 32px; }
+.app .night-hero, .app #screen-intro { position: relative; overflow: hidden; border-radius: 25px; padding: 22px; margin: 0 0 22px; background: #192b50; border: 1px solid #345080; }
+.app .night-hero::after, .app #screen-intro::after { content: ''; position: absolute; width: 126px; height: 126px; right: -32px; top: -38px; border: 22px solid #91afff14; border-radius: 50%; pointer-events: none; }
+.app .night-brand { display: flex; align-items: center; gap: 9px; color: #d9e5ff; font-size: 14px; font-weight: 700; letter-spacing: .04em; margin-bottom: 26px; }
+.app .night-brand svg { width: 26px; height: 26px; padding: 4px; border-radius: 8px; color: #101c36; background: #a5bfff; }
+.app .night-brand small { margin-left: auto; padding: 5px 8px; color: #cbdcff; background: #263c63; border-radius: 8px; font-size: 12px; font-weight: 500; letter-spacing: 0; }
+.app .night-hero h1, .app #screen-intro h1 { color: #f5f7ff; font-size: clamp(28px, 8vw, 36px); font-weight: 750; line-height: 1.12; letter-spacing: -1.2px; margin: 10px 0 14px; }
+.app .night-hero p, .app #screen-intro p { color: #cad7f2; font-size: 16px; line-height: 1.6; margin: 0; max-width: 34ch; }
+.app .night-hero .kicker, .app #screen-intro > span { color: var(--accent); font-size: 12px; letter-spacing: .12em; font-weight: 750; }
+.app[data-screen=plan] #screen-intro { min-height: 230px; background: #192b50 url('/assets/city-night.svg') right bottom / 190px auto no-repeat; padding-bottom: 32px; }
+.app[data-screen=plan] #screen-intro h1 { max-width: 7.5ch; }
+.app[data-screen=plan] #screen-intro p { max-width: 21ch; }
+.app[data-screen=nearby] #screen-intro { background: #12383e; border-color: #2c6766; }
+.app[data-screen=fare] .night-hero { background: #3c2530; border-color: #724151; }
+.app[data-screen=fare] .night-brand, .app[data-screen=fare] .night-hero p { color: #f4d7cf; }
+.app[data-screen=fare] .night-brand svg { background: var(--coral); color: #351c23; }
+.app[data-screen=fare] .night-brand small { background: #57323d; color: #ffdbce; }
+.app[data-screen=profile] .night-hero, .app[data-screen=saved] .night-hero, .app[data-screen=help] .night-hero { background: #30264d; border-color: #59467e; }
+.app[data-screen=profile] .night-brand svg, .app[data-screen=saved] .night-brand svg, .app[data-screen=help] .night-brand svg { background: var(--violet); }
+.app .surface, .app .journey-planner-card, .app .smart-journey-card, .app .clean-nearby-stop-card, .app .saved-row, .app .bus-search-item { background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px #0002; border-radius: 22px; color: var(--ink); }
+.app .surface { padding: 20px; margin-bottom: 18px; }
+.app .surface h2 { font-size: 20px; letter-spacing: -.3px; }
+.app .surface p, .app .screen-subtitle, .app .surface small, .app .privacy-note, .app .small-copy { color: var(--muted); line-height: 1.65; }
+.app .surface label, .app .planner-field-label, .app .line-field-col label, .app .loc-input-label { color: #d7e3f8; font-size: 14px; letter-spacing: .02em; }
+.app input:not([type=radio]):not([type=checkbox]), .app select, #profile-dialog input { color: var(--ink); background-color: #10192c; border-color: #435575; caret-color: var(--accent); }
+.app input::placeholder { color: #99aac6; opacity: 1; }
+.app input:focus, .app select:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.app .surface select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='m1 1 5 5 5-5' fill='none' stroke='%23c8d6ee' stroke-width='2'/%3E%3C/svg%3E"); }
+.app .surface input, .app .surface select { background-color: #10192c; color: var(--ink); border-color: #435575; }
+.app details > summary { color: var(--accent); }
+.app option { background: #151e33; color: var(--ink); }
+.app .primary, .app .search-button, .app .btn-find-bus { background: var(--accent); color: #111a2c; border: 0; border-radius: 14px; font-size: 16px; font-weight: 750; min-height: 52px; box-shadow: none; }
+.app .primary:hover, .app .search-button:hover { filter: brightness(1.08); }
+.app .text-button, .app .btn-text-clear, .app .recent-title button, .app .surface a, .app summary, .app .planner-cost-shortcut { color: var(--accent); }
+.app button:focus-visible, .app summary:focus-visible, .app a:focus-visible { outline: 3px solid #ffd47d; outline-offset: 3px; }
+.app button:disabled { opacity: .65; }
+.app .rail { background: #10192bee; border-top: 1px solid #33415e; padding-top: 7px; box-shadow: 0 -10px 24px #0003; backdrop-filter: blur(16px); }
+.app .rail .mobile-tab { color: #a3b2cd; border-radius: 14px; background: transparent; min-height: 52px; gap: 5px; }
+.app .rail .mobile-tab.selected { color: var(--accent); background: var(--tint); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent); }
+.app .mobile-tab span { font-size: 12px; font-weight: 650; }
+.app .mobile-tab svg { width: 22px; height: 22px; }
+.app .planner-kicker, .app .planner-section-title, .app .bus-search-badge, .app .bus-search-hint, .app .user-routes-header, .app .hub-title { color: var(--blue); }
+.app .planner-card-header { margin-bottom: 18px; }
+.app .route-input-line { background: #10192c; border: 1px solid #3a4e70; border-radius: 14px; padding: 13px 12px; }
+.app .route-input-line input { border: 0 !important; background: transparent !important; padding: 0; font-size: 16px; }
+.app .route-dot.from-dot { background: #87b3ff; box-shadow: 0 0 0 4px #87b3ff1c; }
+.app .route-dot.to-dot { background: #ffafc6; box-shadow: 0 0 0 4px #ffafc61c; }
+.app .route-connector-row { height: 40px; }
+.app .swap-button, .app .btn-fetch-loc, .app .btn-time-shortcut { background: #263b60; color: #bbd2ff; border-color: #425a7c; }
+.app .bus-preferences span { background: #10192c; color: #b9c8e2; border: 1px solid #3d4d6c; border-radius: 12px; font-size: 14px !important; }
+.app .bus-preferences input:checked + span { background: #263f6d; color: #e4eeff; border-color: #91b2ff; }
+.app .bus-preferences label:nth-of-type(2) input:checked + span { background: #163f46; color: #94f1e1; border-color: #75dcca; }
+.app .bus-preferences label:nth-of-type(3) input:checked + span { background: #433824; color: #ffe0a0; border-color: #e0b965; }
+/* Explicitly replace colour locks from the previous light theme. */
+.app .journey-planner-card, .app .bus-search-card, .app .smart-journey-card { border-color: var(--line) !important; box-shadow: 0 6px 20px #0002 !important; }
+.app .bus-preferences span { background: #10192c !important; color: #c5d3e9 !important; border-color: #455674 !important; }
+.app .bus-preferences input:checked + span { background: #294571 !important; color: #e4eeff !important; border-color: #91b2ff !important; box-shadow: none !important; }
+.app .bus-preferences label:nth-of-type(2) input:checked + span { background: #163f46 !important; color: #94f1e1 !important; border-color: #75dcca !important; }
+.app .bus-preferences label:nth-of-type(3) input:checked + span { background: #433824 !important; color: #ffe0a0 !important; border-color: #e0b965 !important; }
+.app .planner-datetime-input, .app .planner-priority-select { background: #10192c !important; color: #e6efff !important; border-color: #455674 !important; font-size: 16px !important; }
+.app .planner-datetime-input:focus, .app .planner-priority-select:focus { border-color: var(--blue) !important; box-shadow: 0 0 0 3px #9bb8ff30 !important; }
+.app .searched-route-chip { background: #1b2a45 !important; color: #dae7ff !important; border-color: #3b5074 !important; }
+.app .chip-rt-badge { background: #304a7b !important; color: #e8f0ff !important; }
+.app .chip-desc, .app .user-routes-header .hub-title { color: #bdd0ee !important; }
+.app .journey-fare-row { background: #30232d !important; border-color: #684353 !important; }
+.app .fare-cost-tag { background: transparent !important; color: #ffd3c4 !important; }
+.app .pink-ticket-tag { background: #502840 !important; color: #ffd2e6 !important; border-color: #80516b !important; }
+.app .btn-get-ticket, .app .btn-view-map-link { background: #2c3f65 !important; color: #d8e5ff !important; border-color: #6683b0 !important; }
+.app .transfer-pill.multi { background: #493c25 !important; color: #ffe1a9 !important; border-color: #8b7040 !important; }
+.app .planner-advanced { border-color: var(--line); }
+.app .bus-search-disclosure { background: #1c2945; border: 1px solid #374c70; }
+.app .bus-search-disclosure .bus-search-card { background: transparent; border: 0; color: var(--ink); }
+.app .bus-search-input-wrap, .app .bus-search-input-wrap input { background: #10192c; border-color: #3d5276; color: var(--ink); }
+.app .regular-routes-disclosure { border-bottom: 1px solid var(--line); }
+.app .searched-route-chip, .app .route-chip, .app .recent-item, .app .destination-option { background: #1b2a45; color: #dae7ff; border-color: #3b5074; }
+.app .chip-rt-badge, .app .search-rt-pill, .app .smart-route-badge { background: #304a7b; color: #e8f0ff; border: 1px solid #5579b5; }
+.app .chip-desc, .app .bus-search-item p, .app .search-item-texts small { color: var(--muted); }
+.app .search-results-section-header { color: #b7ccfa; border-color: var(--line); }
+.app .btn-track-action, .app .btn-search-map-action { background: #2c4370; color: #deebff; border-color: #4a6590; }
+.app .cost-mode { background: #251e30; border: 1px solid #58404b; padding: 5px; border-radius: 16px; }
+.app .cost-mode button { color: #e2c8c3; }
+.app .cost-mode button[aria-pressed=true] { background: #6b3a40; color: #ffe5dc; box-shadow: none; }
+.app #cost-form { border-top: 3px solid var(--coral); }
+.app .cost-distance-leg, .app .cost-leg { border-color: #4b3948; }
+.app .cost-card { background: #241e30; border-color: #63414e; }
+.app .cost-card > span { color: #ffc9b9; }
+.app .cost-total { color: var(--coral); font-size: 48px; font-weight: 800; letter-spacing: -2px; }
+.app .field-hint, .app #cost-results > p { color: var(--muted); }
+.app #cost-status:not(:empty) { background: #382633; color: #ffd2c5; border: 1px solid #694251; }
+.app .cost-explainer { border-style: dashed; }
+.app .account-hero { position: relative; text-align: left; background: #241f3c; border: 1px solid #564575; border-radius: 22px; padding: 24px; margin: 0 0 20px; }
+.app .account-hero #account-avatar { margin: 0 0 16px; width: 64px; height: 64px; border: 1px solid #a38bc7; background: #4b3770; color: #eadbff; border-radius: 20px; }
+.app .account-hero h2 { color: #f4edff; font-size: 26px; }
+.app .account-hero p { color: #c5bada; }
+.app .account-hero #account-badge { position: absolute; right: 20px; top: 24px; color: #e0caff; background: #493568; border: 1px solid #796098; }
+.app #rider-settings { border-top: 3px solid var(--violet); }
+.app .setting-check input { accent-color: var(--violet); }
+.app .settings-row { background: #211f36; border: 1px solid #49415f; color: #e6d8ff; border-radius: 16px; }
+.app .settings-row small { color: #bbb1cf; }
+.app .profile-shortcuts .settings-row:nth-of-type(2) { background: #382630; color: #ffd0c0; border-color: #62404c; }
+.app .auth-tabs, .app .preference-pills { background: #10192c; border: 1px solid #3a3d58; }
+.app .auth-tabs button, .app .preference-pills button { color: #bfb4d5; }
+.app .auth-tabs button[aria-pressed=true], .app .preference-pills button[aria-pressed=true] { background: #463365; color: #efdeff; box-shadow: none; }
+.app #auth-status, .app #account-save-status, .app #local-profile-status:not(:empty), .app #profile-tools-status:not(:empty) { background: #302641; color: #e0c9ff; border-color: #5a4678; }
+.app .empty-state { background: #241f3c; border-color: #796390; color: #cdbfe5; }
+.app .empty-state h3 { color: #ecddff; }
+.app .device-label { background: #3f315a; color: #e1caff; font-size: 12px; }
+.app .saved-open { color: #f0e7ff; }
+.app .saved-open svg { color: var(--violet); flex-shrink: 0; }
+.app #help-screen .surface { border-left: 3px solid var(--violet); }
+.app #help-screen .surface:nth-of-type(2) { border-left-color: var(--blue); }
+.app #help-screen .surface:nth-of-type(3) { border-left-color: #ffd27a; }
+.app #help-screen .surface:nth-of-type(4) { border-left-color: var(--teal); }
+.app .clean-nearby-stop-card { padding: 18px; border-color: #315452; }
+.app button.clean-nearby-stop-card { width: 100%; text-align: left; font: inherit; cursor: pointer; }
+.app .clean-nearby-stop-card:hover { background: #1c333e; border-color: var(--teal); }
+.app .stop-icon-col { display: grid; place-items: center; border-radius: 14px; width: 42px; height: 48px; flex: 0 0 42px; background: #193f42; color: #a0f3e3; }
+.app .stop-clean-name { color: #eaf9f6; font-size: 17px; line-height: 1.5; white-space: normal; }
+.app .stop-clean-dist { color: #a3cbc5; font-size: 14px; }
+.app .view-buses-pill { background: #1c4747; color: #a8f4e5; border: 1px solid #396a65; font-size: 12px; white-space: normal; }
+.app .nearby-actions button { background: var(--teal); color: #102b2a; font-weight: 700; min-height: 48px; border-radius: 12px; }
+.app .nearby-actions button + button { background: #1b393c; color: #b1f1e5; border: 1px solid #3c6864; }
+.app #nearby-location { color: var(--muted); }
+.app .smart-journey-card { border-top: 3px solid #8cafff; }
+.app .smart-duration, .app .smart-duration .num { color: #c6d8ff; }
+.app .smart-duration small, .app .stop-name, .app .journey-time-basis, .app .leg-time { color: #c5d2e8; }
+.app .smart-journey-stops { padding: 12px 0; border-color: var(--line); }
+.app .direct-pill { background: #193f37; color: #9ce6c7; }
+.app .transfer-pill, .app .smart-rec-badge { background: #3d304b; color: #e0c4ff; }
+.app .smart-rec-badge.speed-blue { background: #243e69; color: #d0e0ff; }
+.app .smart-rec-badge.seat-green { background: #1a453d; color: #acf2d6; }
+.app .smart-chips-row { gap: 8px !important; }
+.app .smart-chip { background: #23324e; color: #d4e2fa; border: 1px solid #3d5072; font-size: 13px !important; padding: 9px 4px !important; }
+.app .smart-crowd-chip.seats, .app .station-crowd-tag.seats, .app .tracker-crowd-tag.seats { background: #194739; color: #a0f0cc; }
+.app .smart-crowd-chip.standing, .app .station-crowd-tag.standing, .app .tracker-crowd-tag.standing { background: #4c3c21; color: #ffe0a0; }
+.app .smart-crowd-chip.alert-crowd, .app .station-crowd-tag.crowded, .app .tracker-crowd-tag.crowded { background: #512b38; color: #ffc1ca; }
+.app .smart-crowd-chip.unknown, .app .station-crowd-tag.unknown, .app .tracker-crowd-tag.unknown { background: #2c3547; color: #ced8eb; }
+.app .crowding-reliability, .app #tracker-crowding-note { background: #1d2941; color: #b9c9e3; }
+.app .crowding-reliability > span + span, .app #tracker-crowding-note > span + span { border-color: #465674; }
+.app .crowding-disclaimer { color: #aabbda; font-size: 12px; white-space: normal; }
+.app .smart-legs-breakdown, .app .smart-leg-item, .app .journey-fleet-banner, .app .journey-fleet-banner.scheduled { background: #111c30; color: #d3dff2; border-color: #344662; }
+.app .leg-step-badge { background: #37446a; color: #d9dfff; }
+.app .leg-step-route, .app .leg-step-stops, .app .leg-transfer-divider { color: #c4cfe7; }
+.app .journey-fare-row { background: #30232d; border: 1px solid #593b47; }
+.app .fare-cost-tag { color: #ffd3c4; background: transparent; font-size: 12px !important; }
+.app .pink-ticket-tag { color: #ffd2e6; background: #502840; font-size: 11px !important; }
+.app .journey-card-actions-single .btn-open-checkpoint-timeline { color: #17243c; background: #a2beff; border: 0; min-height: 50px; }
+.app .planner-no-results-card { background: #25223b; border-color: #5b4d7a; color: #eee3ff; }
+.app .planner-no-results-card p { color: #c9c0d9; }
+.app .btn-hub-chip { background: #273a5e; color: #d6e5ff; border-color: #47638d; }
+/* Stop picker and departure explorer. */
+.app .location-search-screen, .app .station-explorer-sheet, .app .bus-tracker-sheet { background: var(--night); color: var(--ink); }
+.app .loc-search-header { background: #1b2d50; border-color: #3e5578; color: #f3f6ff; padding: 20px; }
+.app .loc-search-header h2 { color: #edf3ff; font-size: 21px; }
+.app .loc-search-close, .app .sheet-close { background: #2b3c59; color: #dce9ff; border-color: #506182; }
+.app .loc-unified-box { background: #152039; border: 1px solid #415878; border-radius: 20px; box-shadow: none; margin: 18px; }
+.app .loc-unified-row.active-field { background: #243d64; }
+.app .loc-unified-row { background: #101b30; }
+.app .loc-unified-row.active-field { box-shadow: inset 0 0 0 2px #87aeeb; border-color: #87aeeb; }
+.app .loc-clear-input { color: #d0def4; background: #2a3c5c; }
+.app .loc-input-col input { background: transparent !important; color: #f3f7ff; }
+.app .loc-unified-row.active-field .loc-input-label { color: #aacaFF; }
+.app .loc-divider-line { background: #3c4f70; }
+.app .loc-swap-pill, .app .btn-picker-gps { background: #273b5f; color: #d4e5ff; border-color: #4d668c; }
+.app .btn-picker-find { background: #9bb8ff; color: #172540; }
+.app .loc-search-quick-actions { padding: 0 18px 16px; }
+.app .loc-search-quick-actions { background: var(--night); }
+.app .loc-results-container, .app .loc-search-results-list { background: var(--night); }
+.app .loc-results-header { color: #baccec; background: #17233b; border-color: #30435f; }
+.app .loc-result-item { color: var(--ink); background: #141e32; border-color: #2d3f5a; padding: 18px; }
+.app .loc-result-item:hover { background: #223753; }
+.app .loc-result-text strong { color: #eef5ff; font-size: 16px; }
+.app .loc-result-text small, .app .loc-search-empty { color: #afc1dc; }
+.app .loc-result-icon { background: #203c51; color: #9bdedc; }
+.app .loc-result-arrow { color: #93b6f6; }
+.app .station-explorer-header { background: #123b40; color: #f1fffb; border-color: #3a6968; padding: 22px 18px; }
+.app .station-icon-tag { background: #235653; color: #aaf5df; border-color: #3d7b70; }
+.app #station-explorer-meta, .app .station-bus-timing small { color: #b8d1d0; }
+.app .station-section-heading { color: #a8dcda; border-color: var(--line); }
+.app .station-bus-row { background: #152b32; border: 1px solid #35565a; border-radius: 16px; color: #e8fbf5; padding: 16px; }
+.app .station-bus-badge { background: #2b5152; color: #d0fff0; }
+.app .station-bus-timing strong { color: #ddf9ee; }
+.app #station-explorer-title { font-size: 25px; line-height: 1.3; margin: 10px 0; }
+.app .station-bus-timing strong { font-size: 16px; }
+.app .station-bus-timing small { font-size: 14px; }
+.app .station-icon-tag { display: inline-block; padding: 6px 10px; border-radius: 8px; font-size: 12px; }
+.app .btn-draw-station-route { background: #214844; color: #aef5da; border-color: #3b6c5e; }
+.app .station-loading-spinner, .app .station-empty-msg { color: #b9c9de; }
+/* Route tracking and the live map retain distinct GPS states. */
+.app .tracker-header { background: #1b2949; border-bottom: 1px solid #40537a; padding: 18px 14px; }
+.app .tracker-stations-container, .app .stations-timeline { background: var(--night); }
+.app .tracker-header-actions .btn-tracker-map-header, .app .tracker-header-actions .tracker-refresh-btn { background: #293f64; color: #d2e4ff; border: 1px solid #4d668f; }
+.app .stations-timeline { padding-top: 12px; }
+.app .route-number-large { color: #dfebff; background: #304c80; border: 1px solid #597eb2; }
+.app #tracker-bus-reg { color: #c4d3ec; font-size: 12px; }
+.app .tracker-ac-tag { color: #a2e8f1; background: #174652; }
+.app .tracker-status-card { background: #163a3b; color: #e3fff6; border: 1px solid #3c6d64; border-radius: 20px; padding: 18px; }
+.app .tracker-status-info small { color: #8ee5cd; }
+.app .tracker-next-eta { color: #caeee1; }
+.app .tracker-status-icon { background: #23574e; }
+.app .tracker-fleet-card { background: #18233b; border: 1px solid #384d70; border-radius: 18px; }
+.app .fleet-kicker, .app .tracker-timeline-title { color: #c1d6ff; }
+.app .fleet-count-badge, .app .fleet-bus-chip { background: #233351; color: #dce8ff; border-color: #4c6287; }
+.app .fleet-bus-chip.nearest, .app .fleet-bus-chip.selected { background: #1e4442; border-color: #6bcebb; }
+.app .fleet-chip-bottom, .app .station-meta-row { color: #b9c9e1; }
+.app .nearest-badge, .app .tracking-badge { background: #295950; color: #b7ffe3; }
+.app .station-details-col { background: #141f34; border: 1px solid #30435e; border-radius: 16px; padding: 14px; margin-bottom: 10px; }
+.app .station-name { color: #e4edff; font-size: 16px; white-space: normal; }
+.app .station-node.current .station-details-col { background: #193a3b; border-color: #5dbda9; }
+.app .station-node.passed .station-name { color: #a3b1c7; }
+.app .station-track-line { background: #374d70; }
+.app .station-track-line.passed-line { background: #65c7b2; }
+.app .station-upcoming-dot { background: #263a59; border-color: #8ea7cf; }
+.app .station-check-dot, .app .station-bus-pin { background: #70dfc2; color: #113c32; }
+.app .station-status-pill { background: #253d5c; color: #d9eaff; }
+.app .current-pill, .app .eta-pill { background: #20574b; color: #aff4d8; }
+.app .btn-station-times, .app .mini-dep-row, .app .station-departures-box { background: #1c2c47; color: #d4e4fd; border-color: #3a5377; }
+.app .mini-dep-badge { background: #395582; color: #e5f0ff; }
+.app .full-map-controls-bar { background: #101d2ff0; color: #e5fff8; border: 1px solid #496b68; border-radius: 22px; padding: 18px; box-shadow: 0 8px 30px #0006; backdrop-filter: blur(12px); }
+.app .map-live-status { color: #b6f3e1; }
+.app .map-page-heading { margin: 0 0 14px; color: #e6fff6; font-size: 25px; font-weight: 750; letter-spacing: -.6px; }
+.app .map-page-hint { font-size: 14px; line-height: 1.5; color: #b8d2d1; margin: 12px 0 0; }
+.app .btn-map-filter-chip { background: #20383e; color: #c0e8df; border-color: #42635f; font-size: 14px; min-height: 44px; }
+.app .btn-map-filter-chip.active { background: #89e4cb; color: #14392f; border-color: #a0f2dd; }
+.app #active-route-filter-bar { background: #273e62; border: 1px solid #6e92c0; top: calc(max(12px, env(safe-area-inset-top)) + 235px); }
+.app .map-controls button { color: #d6eaff; background: #1c2b43; border: 1px solid #5a6e8c; border-radius: 12px; width: 44px; height: 44px; }
+.app .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) saturate(.5) brightness(.68) contrast(1.05); }
+.app .leaflet-container { background: #111c2b; }
+.app .leaflet-control-attribution { background: #111d30e8 !important; color: #b5c9df; }
+.app .leaflet-control-attribution a { color: #a8d6ff; }
+.app .leaflet-popup-content-wrapper, .app .leaflet-popup-tip { background: #1b2942; color: #f0f6ff; }
+.app .bus-popup-card, .app .map-station-popup, .app .bus-popup-header { background: transparent; color: #e4f0ff; }
+.app .bus-popup-meta, .app .station-route-meta { color: #b4c8e4; }
+.app .bus-track-action-btn { background: #a2c0ff; color: #15243f; }
+.app .bus-popup-badge, .app .map-station-marker { background: #273e65; color: #e3f0ff; border-color: #91b5e8; }
+.app .map-station-marker { box-shadow: 0 3px 8px #0005; }
+.app .simple-bus-pill { background: #17483d; color: #c7ffe9; border-color: #7be1bf; }
+.app .simple-bus-pill.ac { background: #224571; color: #d2e9ff; border-color: #7dbfff; }
+.app .simple-bus-dot { width: 10px; height: 10px; margin: 3px; background: #8ce4c6; border: 1px solid #183a38; box-shadow: 0 0 0 2px #123a3680; }
+.app .simple-bus-dot.ac { background: #8ebaff; border-color: #233a62; }
+.app #feed-status { color: #b5e9d9; background: #183d37; border: 1px solid #3d6a5f; }
+.app[data-feed=demo] #feed-status { color: #ffdfa3; background: #48391f; }
+.app .app-splash-screen { background: #0b1020; color: #f0f5ff; }
+.app .splash-brand-title, .app .splash-brand-title .anim-word { color: #d5e4ff; background: none; -webkit-text-fill-color: #d5e4ff; }
+.app .splash-brand-tagline, .app .splash-bottom-bar { color: #a9bedc; }
+.app .splash-blob { opacity: .15; }
+#profile-dialog { color: var(--ink); background: var(--panel); border: 1px solid #57678b; }
+#profile-dialog p { color: var(--muted); }
+#profile-dialog .close-profile { color: var(--ink); }
+/* Respect larger text and keep names readable at every phone width. */
+.app .smart-journey-stops .stop-name, .app .journey-time-basis, .app .leg-step-stops, .app .leg-step-route, .app .leg-transfer-divider { white-space: normal !important; overflow: visible; text-overflow: clip; }
+.app .smart-journey-stops { flex-wrap: wrap !important; }
+.app .crowding-reliability > span, .app #tracker-crowding-note > span { font-size: 12px; white-space: normal; }
+.app.large-text .night-hero p, .app.large-text #screen-intro p { font-size: 19px; }
+@media (max-width: 380px) {
+  .app .night-hero, .app #screen-intro { padding: 20px 18px; border-radius: 21px; }
+  .app[data-screen=plan] #screen-intro { background-size: 135px auto; }
+  .app .night-brand { margin-bottom: 22px; }
+  .app .night-brand small { display: none; }
+  .app .surface, .app .journey-planner-card { padding: 16px; }
+  .app .stop-card-main { flex-wrap: wrap; gap: 12px; }
+  .app .stop-chevron-col { margin-left: 54px; }
+  .app .fare-pills-wrap { flex-wrap: wrap !important; }
+  .app .smart-chips-row { grid-template-columns: 1fr; }
+}
+@media (prefers-reduced-motion: reduce) { .app *, .app *::before, .app *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }

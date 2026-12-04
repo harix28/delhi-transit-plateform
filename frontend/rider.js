@@ -699,28 +699,9 @@ window.addEventListener('appinstalled', () => {
 // DTC Fare Calculator Helper (Delhi Transit Fares)
 // -------------------------------------------------------------
 function calculateDTCFare(distanceKm, busType) {
-  const isAC = busType === 'ac';
-  let standardFare = 15;
-  let acFare = 25;
-  const d = Math.max(distanceKm || 0, 1);
-
-  if (d <= 4) {
-    standardFare = 5;
-    acFare = 10;
-  } else if (d <= 10) {
-    standardFare = 10;
-    acFare = d <= 8 ? 15 : 20;
-  } else {
-    standardFare = 15;
-    acFare = 25;
-  }
-
-  return {
-    standard: standardFare,
-    ac: acFare,
-    fare: isAC ? acFare : standardFare,
-    pink: 0
-  };
+  const d = Math.max(Number(distanceKm) || 0, 0.001);
+  const standard = TripCost.fare(d, 'non-ac'), ac = TripCost.fare(d, 'ac');
+  return {standard, ac, fare: busType === 'ac' ? ac : standard, pink: 0};
 }
 
 // -------------------------------------------------------------
@@ -958,7 +939,8 @@ if (splashEl) {
 }
 
 const activeBusMarkers = new Map();
-const vehicleAnimator = TransitMotion.createAnimator();
+const vehicleAnimator = TransitMotion.createAnimator({reducedMotion: () =>
+  document.querySelector('.app').classList.contains('reduce-motion') || window.matchMedia('(prefers-reduced-motion: reduce)').matches});
 
 function paint() {
   const bounds = map.getBounds();
@@ -986,7 +968,7 @@ function paint() {
     const updateTime = v.timestamp ? new Date(v.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now';
 
     let html, size, anchor;
-    if (zoom >= 13) {
+    if (zoom >= 15 || filter) {
       html = `<div class="simple-bus-pill ${isAC ? 'ac' : ''}"><span class="bus-icon">🚌</span><span class="pill-rt">${v.display_route || v.route_id || 'BUS'}</span></div>`;
       size = [64, 24]; anchor = [32, 12];
     } else {
@@ -1486,7 +1468,7 @@ async function nearby(lat, lon) {
         weight: 2.5
       }).bindPopup(element('strong', s.name)).addTo(stands);
 
-      const card = element('article', '');
+      const card = element('button', ''); card.type = 'button';
       card.className = 'clean-nearby-stop-card';
       card.innerHTML = `
         <div class="stop-card-main">
@@ -2218,16 +2200,11 @@ planButton.onclick = async () => {
         `;
       }
 
-      // Estimate route distance for DTC fare
-      let totalDistKm = 0;
-      if (o.geometry && o.geometry.length > 1) {
-        for (let i = 0; i < o.geometry.length - 1; i++) {
-          totalDistKm += haversineM(o.geometry[i][0], o.geometry[i][1], o.geometry[i + 1][0], o.geometry[i + 1][1]) / 1000;
-        }
-      } else {
-        totalDistKm = (o.stops || 12) * 0.75;
-      }
-      const fareObj = calculateDTCFare(totalDistKm, activeBusType);
+      // Each boarding needs its own fare; transfer walks are not bus distance.
+      let fareObj = null;
+      try {
+        fareObj = {standard: TripCost.journey(o, 'non-ac').perPerson, ac: TripCost.journey(o, 'ac').perPerson};
+      } catch { /* No invented distance when route geometry is unavailable. */ }
 
       const card = element('article', ''); card.className = 'smart-journey-card';
       let html = '';
@@ -2294,7 +2271,7 @@ planButton.onclick = async () => {
         ${fleetPreviewHtml}
         <div class="journey-fare-row">
           <div class="fare-pills-wrap">
-            <span class="fare-cost-tag">Non-AC ₹${fareObj.standard} · AC ₹${fareObj.ac}</span>
+            <span class="fare-cost-tag">${fareObj ? 'Est. Non-AC ₹' + fareObj.standard + ' · AC ₹' + fareObj.ac : 'Fare estimate unavailable'}</span>
             <span class="pink-ticket-tag">Pink pass ₹0</span>
           </div>
         </div>
