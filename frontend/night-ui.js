@@ -13,19 +13,29 @@
   const topbar = element('div', ''); topbar.className = 'brandbar';
   const wordmark = element('div', ''); wordmark.className = 'brandbar-wordmark';
   wordmark.innerHTML = icon('bus');
-  const brandCopy=element('div','');brandCopy.className='brandbar-copy';brandCopy.append(element('span','delhi transit'),element('small','YOUR CITY. CONNECTED.'));wordmark.append(brandCopy);
+  const brandCopy=element('div','');brandCopy.className='brandbar-copy';brandCopy.append(element('span','Delhi Transit'),element('small','Delhi bus network'));wordmark.append(brandCopy);
   const profileButton = element('button', ''); profileButton.type = 'button';
   profileButton.setAttribute('aria-label', 'Open profile'); profileButton.innerHTML = icon('profile');
   profileButton.onclick = () => showScreen('profile'); topbar.append(wordmark, profileButton);
   document.querySelector('.workspace').before(topbar);
+  const screenNames={plan:'Plan a journey',fare:'Trip cost',map:'Live map',nearby:'Nearby stops',profile:'Your profile',saved:'Saved stops',help:'Help & data guide'};
+  const appTitle=element('span','');appTitle.className='app-section-title';topbar.prepend(appTitle);
+  const railBrand=wordmark.cloneNode(true);railBrand.classList.add('rail-brand');rail.before(railBrand);
+  const railFooter=element('div','');railFooter.className='rail-footer';railFooter.innerHTML=uiIcon('stop');railFooter.append(element('span','Delhi city buses'));rail.after(railFooter);
   function compactHeading() {
+    const current=appShell.dataset.screen;
+    appTitle.textContent=screenNames[current]||'Delhi Transit';
+    for(const [key,button] of Object.entries(tabs)){
+      const selected=key===current||(key==='profile'&&['saved','help'].includes(current));
+      button.classList.toggle('selected',selected);
+      if(selected)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current');
+    }
     const intro = $('screen-intro'); if (!intro) return;
     const title = intro.querySelector('h1'), subtitle = intro.querySelector('p');
     if (title) {
-      if(appShell.dataset.screen==='nearby') title.innerHTML='A stop closer.<br><em>A little easier.</em>';
-      else title.innerHTML='Go places.<br><em>Skip the guesswork.</em>';
+      title.textContent=current==='nearby'?'Nearby stops':'Where are you going?';
     }
-    if (subtitle) subtitle.textContent = appShell.dataset.screen === 'nearby' ? 'Your next bus starts around the corner.' : 'Find your bus. Know your fare. Travel better.';
+    if (subtitle) subtitle.textContent = current === 'nearby' ? 'Find a stop and check its next departures.' : 'Choose two stops to find your bus.';
   }
   window.decorateNightScreens = compactHeading; compactHeading();
   const subtitles = {fare:'Check the fare before you travel.',saved:'Your regular stops, ready when you are.',help:'A quick guide to travelling with the app.'};
@@ -55,10 +65,10 @@
   const busSearch = document.querySelector('.bus-search-disclosure');
   if (busSearch) $('journey-planner-card').after(busSearch);
   if (regularRoutes && busSearch) busSearch.after(regularRoutes);
-  const toolHeading=element('div','');toolHeading.className='tools-heading';toolHeading.append(element('h2','A smoother commute'),element('span','Made for your everyday'));
+  const toolHeading=element('div','');toolHeading.className='tools-heading';toolHeading.append(element('h2','Quick actions'));
   const toolGrid=element('div','');toolGrid.className='tool-grid';
   for(const [name,label,copy,mark] of [['track','Track your bus','Find it by route or bus number','bus'],['fare','Know your fare','Direct or connecting journeys','coin']]) {
-    const tile=element('button','');tile.type='button';tile.className='tool-tile';tile.innerHTML=uiIcon(mark);tile.append(element('strong',label),element('small',copy));
+    const tile=element('button','');tile.type='button';tile.className='tool-tile';tile.innerHTML=uiIcon(mark);const copyBox=element('span','');copyBox.className='tool-copy';copyBox.append(element('strong',label),element('small',copy));tile.append(copyBox);
     tile.onclick=()=>{if(name==='fare')showScreen('fare');else{busSearch.hidden=false;busSearch.open=true;busSearch.scrollIntoView({block:'start'});$('bus-route-search').focus();}};toolGrid.append(tile);
   }
   $('journey-planner-card').after(toolHeading,toolGrid);if(busSearch)busSearch.hidden=true;
@@ -103,4 +113,11 @@
     else{for(const {node,anchor} of originalPositions)anchor.after(node);sidebar.remove();}
   }
   wideLayout.addEventListener('change',arrangeContext);arrangeContext();
+  // Use one icon family for utility actions in every sheet.
+  const utilityIcons={close:'<path d="m6 6 12 12M18 6 6 18"/>',refresh:'<path d="M20 7v5h-5M4 17v-5h5M6 7a7 7 0 0 1 12-2l2 2M4 17l2 2a7 7 0 0 0 12-2"/>',split:'<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 12h18"/>'};
+  for(const [id,name] of [['close-tracker-btn','close'],['btn-tracker-split-map','split'],['tracker-refresh-btn','refresh']]) {
+    const button=$(id);if(button)button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+utilityIcons[name]+'</svg>';
+  }
+  const swap=$('cost-swap');if(swap){swap.innerHTML=uiIcon('swap');swap.append(element('span','Swap stops'));}
+  for(const row of document.querySelectorAll('.settings-row')){const arrow=element('span','›');arrow.className='settings-chevron';arrow.setAttribute('aria-hidden','true');row.append(arrow);}
 })();
