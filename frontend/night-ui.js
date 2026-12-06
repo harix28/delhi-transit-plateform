@@ -64,20 +64,6 @@
   $('journey-planner-card').after(toolHeading,toolGrid);if(busSearch)busSearch.hidden=true;
   const costShortcut = document.querySelector('.planner-cost-shortcut');
   if (costShortcut) costShortcut.textContent = 'Check trip cost';
-  const quick = element('div',''); quick.className = 'quick-places';
-  const quickStatus = element('p',''); quickStatus.className = 'quick-places-status'; quickStatus.setAttribute('role','status');
-  for (const [key,label] of [['home','Home'],['work','Work / college']]) {
-    const button = element('button',''); button.type='button';button.innerHTML=uiIcon(key==='home'?'home':'work');button.append(element('span',label));
-    button.onclick = () => {
-      const saved = readSaved('transit.riderSettings',{});
-      if (!saved || typeof saved[key] !== 'string' || !saved[key].trim()) {
-        quickStatus.textContent = 'Add your '+key+' stop in Profile to use this shortcut.'; return;
-      }
-      $('destination-search').value=saved[key];$('destination-search').dispatchEvent(new Event('input',{bubbles:true}));$('destination-search').focus();
-    };
-    quick.append(button);
-  }
-  $('journey-planner-card').before(quick,quickStatus);
   function groupFields(ids, title, host, className) {
     const detail = element('details',''); detail.className=className;
     detail.append(element('summary',title));
@@ -109,7 +95,7 @@
   if(mapBar){const title=element('h1','Live buses');title.className='map-page-heading';mapBar.prepend(title);const hint=element('p','Tap a bus for its route and stops.');hint.className='map-page-hint';mapBar.append(hint);}
   // Keep the desktop context visible while long journey results scroll.
   const sidebar=element('div','');sidebar.className='desktop-journey-hub';
-  const contextNodes=[$('screen-intro'),quick,quickStatus,toolHeading,toolGrid,regularRoutes,busSearch,$('recent-destinations-wrapper')].filter(Boolean);
+  const contextNodes=[$('screen-intro'),toolHeading,toolGrid,regularRoutes,busSearch,$('recent-destinations-wrapper')].filter(Boolean);
   const originalPositions=contextNodes.map(node=>{const anchor=document.createComment('layout position');node.before(anchor);return {node,anchor};});
   const wideLayout=window.matchMedia('(min-width: 960px)');
   function arrangeContext(){
