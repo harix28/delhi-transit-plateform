@@ -3,7 +3,7 @@ const safeSetText = (id, text) => { const el = $(id); if (el) el.textContent = t
 const element = (tag, text) => { const e = document.createElement(tag); e.textContent = text; return e; };
 async function get(url) { const r = await fetch(url); const body = await r.json(); if (!r.ok) throw Error(typeof body.detail === 'string' ? body.detail : 'Data temporarily unavailable'); return body; }
 document.querySelector('.app').classList.add('map-mode');
-safeSetText('dataset-pill', 'Checking GPS'); safeSetText('data-notice', 'Static GTFS routes · Map: OpenStreetMap');
+safeSetText('dataset-pill', 'Finding buses'); safeSetText('data-notice', 'Delhi bus routes · Map: OpenStreetMap');
 safeSetText('map-headline', 'Delhi bus network'); safeSetText('map-description', 'Loading latest positions…');
 if ($('planner-nav')) $('planner-nav').hidden = true; if ($('network-nav')) $('network-nav').hidden = true;
 if ($('map-nav')) { $('map-nav').classList.add('active'); $('map-nav').onclick = () => map.invalidateSize(); }
@@ -93,8 +93,8 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
   }
   let crowdNote = $('tracker-crowding-note');
   if (!crowdNote) { crowdNote=element('p',''); crowdNote.id='tracker-crowding-note'; sheet.querySelector('.tracker-header').after(crowdNote); }
-  crowdNote.replaceChildren(...['Historical', `${Math.round((currentCrowdingContext?.coverage || 0)*100)}% coverage`, `${currentCrowdingContext?.confidence || 'low'} sample`].map(text => element('span', text)));
-  crowdNote.title = 'Historical ticket-derived crowding, stretch coverage and sample-count confidence. Not live occupancy or a seat guarantee.';
+  crowdNote.replaceChildren(...['Based on past tickets', `Info for ${Math.round((currentCrowdingContext?.coverage || 0)*100)}% of this route`].map(text => element('span', text)));
+  crowdNote.title = 'Crowd estimates use past tickets, not a live passenger count. Seats may not be available.';
   crowdNote.setAttribute('aria-label', crowdNote.textContent + '. ' + crowdNote.title);
 
   safeSetText('tracker-route-num', routeCode);
@@ -111,7 +111,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
       else if (currentTrackedSegments.some(s => s.level === 'standing')) worst = 'standing';
       else if (currentTrackedSegments.every(s => s.level === 'seats')) worst = 'seats';
     }
-    const lbl = worst === 'seats' ? '🟢 Seats Likely' : (worst === 'standing' ? '🟡 Moderate Standing' : (worst === 'crowded' ? '🔴 High Crowding' : 'Crowding unobserved'));
+    const lbl = worst === 'seats' ? '🟢 Seats likely' : (worst === 'standing' ? '🟡 May need to stand' : (worst === 'crowded' ? '🔴 Crowded' : 'Crowd unknown'));
     crowdBadge.className = `tracker-crowd-tag ${worst}`;
     crowdBadge.textContent = lbl;
     crowdBadge.hidden = false;
@@ -192,7 +192,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
     if (fleetChipsEl) {
       fleetChipsEl.replaceChildren();
       if (!activeRouteBuses.length) {
-        fleetChipsEl.append(element('p', feedState.available ? 'No fresh GPS positions on this route. Showing scheduled route stops.' : TransitTracker.feedMessage(feedState) + '. Showing scheduled route stops.'));
+        fleetChipsEl.append(element('p', feedState.available ? 'No recent bus location on this route. You can still see its stops.' : TransitTracker.feedMessage(feedState) + '. You can still see the route stops.'));
       } else {
         activeRouteBuses.forEach((b, idx) => {
           const isNearest = idx === 0;
@@ -213,7 +213,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
             </div>
             <div class="fleet-chip-bottom">
               <span>📍 ~${distLabel} from pickup</span>
-              <span>${feedSynthetic ? 'Simulated position' : 'GPS position'}</span>
+              <span>${feedSynthetic ? 'Demo location' : 'Last reported location'}</span>
             </div>
           `;
 
@@ -262,7 +262,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
       } else if (minDist < Infinity) {
         nextEtaEl.innerHTML = `<span class="eta-pill enroute">● Between stops</span> (~${(minDist / 1000).toFixed(1)} km away) · Stop ${currentIdx + 1} of ${stops.length}`;
       } else {
-        nextEtaEl.innerHTML = `${stops.length} stops along route · no fresh GPS position`;
+        nextEtaEl.innerHTML = `${stops.length} stops along route · no recent bus location`;
       }
     }
 
@@ -315,7 +315,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
           if (level) {
             if (!tag) { tag = element('span', ''); badgesWrap.prepend(tag); }
             tag.className = 'station-crowd-tag ' + level;
-            tag.textContent = '● ' + ({seats:'Seats likely', standing:'Standing', crowded:'Crowded'}[level] || 'Unobserved');
+            tag.textContent = '● ' + ({seats:'Seats likely', standing:'May need to stand', crowded:'Crowded'}[level] || 'Crowd unknown');
           } else if (tag) { tag.remove(); }
           const oldStatusPill = badgesWrap.querySelector('.station-status-pill');
           if (oldStatusPill) oldStatusPill.remove();
@@ -398,7 +398,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
           const crowdLvl = crowdMap.get(stopKey);
           let crowdPill = '';
           if (crowdLvl) {
-            const lbl = crowdLvl === 'seats' ? 'Seats likely' : (crowdLvl === 'standing' ? 'Standing' : crowdLvl === 'crowded' ? 'Crowded' : 'Unobserved');
+            const lbl = crowdLvl === 'seats' ? 'Seats likely' : (crowdLvl === 'standing' ? 'May need to stand' : crowdLvl === 'crowded' ? 'Crowded' : 'Crowd unknown');
             crowdPill = `<span class="station-crowd-tag ${crowdLvl}">● ${lbl}</span>`;
           }
 
@@ -459,7 +459,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
               const res = await get('/transit/stops/' + encodeURIComponent(stop.stop_id) + '/departures');
               depContainer.replaceChildren();
               if (!res.departures || !res.departures.length) {
-                depContainer.append(element('p', res.available === false ? 'Timetable data unavailable.' : 'No scheduled departures in the next 2 hours.'));
+                depContainer.append(element('p', res.available === false ? 'Bus times are unavailable. Please try again.' : 'No planned bus times in the next 2 hours.'));
               } else {
                 res.departures.slice(0, 8).forEach(dep => {
                   const cleanDepR = formatRoute(dep.route);
@@ -473,7 +473,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
                     </div>
                     <div class="dep-time-col">
                       <strong>In ${Math.ceil(dep.minutes)} min</strong>
-                      <small>${dep.departure || 'Scheduled'}</small>
+                      <small>${dep.departure || 'Planned time'}</small>
                     </div>
                   `;
                   row.onclick = (ev) => {
@@ -868,7 +868,7 @@ if (busSearchInput && busSearchResults) {
                 <span class="search-rt-pill">${cleanR}</span>
                 <div class="search-item-texts">
                   <strong>${r.route_desc || r.route_long_name || ('Route ' + cleanR)}</strong>
-                  <small>${activeBus ? '● Active bus running' : 'Scheduled corridor'}</small>
+                  <small>${activeBus ? '● Active bus running' : 'Route stops'}</small>
                 </div>
               </div>
               <div class="search-item-actions">
@@ -1052,16 +1052,16 @@ function updateFeedStatus(data) {
   let freshness = $('map-feed-freshness');
   if (!freshness) {freshness=element('p','');freshness.id='map-feed-freshness';freshness.className='map-feed-freshness';$('full-map-controls-bar').append(freshness);}
   const feedTime = data.feed_timestamp ? new Date(data.feed_timestamp * 1000).toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'}) : null;
-  freshness.textContent = data.reason === 'rate_limited' ? 'Provider rate limit · waiting to retry' : 'Checks every 1s' + (feedTime ? ' · GPS feed ' + feedTime : ' · waiting for GPS');
-  safeSetText('dataset-pill', feedSynthetic ? 'Demo' : data.available && data.vehicles?.some(v => !v.stale) ? 'Live GPS' : 'GPS unavailable');
-  safeSetText('data-notice', feedSynthetic ? 'Simulated positions for demonstration' : data.source);
+  freshness.textContent = data.reason === 'rate_limited' ? 'Updates paused · trying again shortly' : 'Checks every second' + (feedTime ? ' · Last update ' + feedTime : ' · waiting for bus locations');
+  safeSetText('dataset-pill', feedSynthetic ? 'Demo' : data.available && data.vehicles?.some(v => !v.stale) ? 'Bus locations' : 'Bus locations unavailable');
+  safeSetText('data-notice', feedSynthetic ? 'Demo bus locations' : 'Delhi bus locations');
   let banner = $('feed-status');
   if (!banner) {
     banner = element('p', ''); banner.id = 'feed-status'; banner.setAttribute('role', 'status');
     $('bus-search-card').prepend(banner);
   }
   banner.textContent = text;
-  banner.title = data.reason === 'missing_key' ? 'The server needs an approved GPS feed key. ETA and journey keys are separate services.' : data.synthetic ? 'Simulated demonstration positions' : 'Only fresh reported GPS positions are shown.';
+  banner.title = data.reason === 'missing_key' ? 'Bus tracking is not available yet. You can still plan a trip.' : data.synthetic ? 'Demo bus locations, not real buses' : 'Only recent bus locations are shown.';
   document.querySelector('.app').dataset.feed = feedSynthetic ? 'demo' : data.available ? 'live' : 'unavailable';
 }
 async function refresh() {
@@ -1077,7 +1077,7 @@ async function refresh() {
       vehicles = d.vehicles || [];
       updateFeedStatus(d);
     } catch (error) {
-      feedEtag = null; feedRevision++; vehicles = []; updateFeedStatus({available: false, source: 'Live GPS unavailable'});
+      feedEtag = null; feedRevision++; vehicles = []; updateFeedStatus({available: false, source: 'Live Bus locations unavailable'});
     }
     paint();
   })();
@@ -1279,8 +1279,8 @@ function renderProviderJourneys(host, result) {
   host.replaceChildren();
   if (!result.available || !result.journeys?.length) {
     const message = result.reason === 'unsupported_date'
-      ? 'The provider planner supports today only. Use the crowding-aware planner for another date.'
-      : 'The provider has no routes available right now. You can use the crowding-aware planner.';
+      ? 'This route finder works for today only. Choose Delhi Transit for another date.'
+      : 'This route finder has no results right now. Try Delhi Transit instead.';
     host.append(element('p', message));
     const retry = element('button', 'Use crowding-aware planner'); retry.type = 'button';
     retry.className = 'search-button';
@@ -1290,7 +1290,7 @@ function renderProviderJourneys(host, result) {
   }
   result.journeys.forEach(journey => {
     const card = element('article', ''); card.className = 'smart-journey-card';
-    card.append(element('h3', `Transport Stack · ${Math.round(journey.total_min)} min`));
+    card.append(element('h3', `Journey · ${Math.round(journey.total_min)} min`));
     journey.legs.forEach(leg => {
       const first = leg.stops[0]?.name || 'Boarding point';
       const last = leg.stops[leg.stops.length - 1]?.name || 'Alighting point';
@@ -1301,7 +1301,7 @@ function renderProviderJourneys(host, result) {
       card.append(row);
     });
     card.append(element('p', `${journey.time_basis}${journey.reach_by ? ` · arrive by ${journey.reach_by} IST` : ''}`),
-      element('small', 'Provider itinerary · historical crowding has not been scored for these legs.'));
+      element('small', 'Crowd estimates are not available for this journey.'));
     host.append(card);
   });
 }
@@ -1324,19 +1324,19 @@ function renderEtaRows(host, result) {
   host.replaceChildren();
   if (!result.available) {
     const reasons = {
-      not_configured: 'Arrival predictions are not configured. Timetable times are shown separately.',
-      access_denied: 'Arrival service access is unavailable. Timetable times are shown separately.',
-      synthetic_dataset: 'Live arrival predictions are disabled for the synthetic demo.',
-      stale: 'The arrival feed is out of date. Timetable times are shown separately.'
+      not_configured: 'Live arrival times are not available yet. Planned bus times are shown below.',
+      access_denied: 'Live arrival times are unavailable. Planned bus times are shown below.',
+      synthetic_dataset: 'Real arrival times are not available in this demo.',
+      stale: 'The last arrival update is too old. Planned bus times are shown below.'
     };
-    host.append(element('p', reasons[result.reason] || 'Arrival predictions are temporarily unavailable. Timetable times are shown separately.'));
+    host.append(element('p', reasons[result.reason] || 'Live arrival times are unavailable. Planned bus times are shown below.'));
     return;
   }
   if (!result.predictions?.length) {
-    host.append(element('p', 'No fresh arrival predictions for this stop. This does not mean there are no buses.'));
+    host.append(element('p', 'No recent arrival times for this stop. Buses may still be running.'));
     return;
   }
-  host.append(element('p', 'Transport Stack predictions · checks every 1 second · arrivals may change'));
+  host.append(element('p', 'Expected arrivals · checks every second · times may change'));
   for (const prediction of result.predictions.slice(0, 12)) {
     const row = element('div', ''); row.className = 'station-bus-row';
     const info = element('div', ''); info.className = 'station-bus-info';
@@ -1345,7 +1345,7 @@ function renderEtaRows(host, result) {
     const clock = new Intl.DateTimeFormat('en-IN', {timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(prediction.arrival_time));
     timing.append(element('strong', prediction.minutes < 1 ? 'Due now' : `In ${Math.ceil(prediction.minutes)} min`),
       element('small', `${clock} IST · ${prediction.vehicle_id}`),
-      element('small', prediction.freshness === 'fresh' ? 'Provider prediction' : 'Provider prediction · freshness not supplied'));
+      element('small', prediction.freshness === 'fresh' ? 'Estimated arrival' : 'Estimated arrival · last update time unknown'));
     info.append(badge, timing); row.append(info); host.append(row);
   }
 }
@@ -1363,7 +1363,7 @@ async function refreshStationEtas(stopId, requestId) {
       if (requestId !== stationRequest || refreshId !== stationEtaRequest || sheet.hidden) return;
       renderEtaRows(host, result);
     } catch (_) {
-      if (requestId === stationRequest && refreshId === stationEtaRequest && !sheet.hidden) host.replaceChildren(element('p', 'Arrival predictions are temporarily unavailable.'));
+      if (requestId === stationRequest && refreshId === stationEtaRequest && !sheet.hidden) host.replaceChildren(element('p', 'Could not load arrival times. Please try again.'));
     }
   }
   if (requestId === stationRequest && refreshId === stationEtaRequest && !sheet.hidden) {
@@ -1388,7 +1388,7 @@ async function openStationExplorer(stopId, stopName, distLabel) {
   sheet.hidden = false;
   const requestId = ++stationRequest;
   currentEtaStop = stopId;
-  $('station-etas-container')?.replaceChildren(element('p', 'Checking arrival predictions…'));
+  $('station-etas-container')?.replaceChildren(element('p', 'Checking when buses will arrive…'));
   refreshStationEtas(stopId, requestId);
 
   try {
@@ -1397,7 +1397,7 @@ async function openStationExplorer(stopId, stopName, distLabel) {
     container.replaceChildren();
 
     if (!res.departures || !res.departures.length) {
-      container.replaceChildren(element('p', res.available === false ? 'Timetable data is unavailable for this dataset.' : 'No scheduled departures in the next two hours.'));
+      container.replaceChildren(element('p', res.available === false ? 'Bus times are unavailable. Please try again.' : 'No planned bus times in the next 2 hours.'));
       return;
     }
 
@@ -1411,7 +1411,7 @@ async function openStationExplorer(stopId, stopName, distLabel) {
           <div class="station-bus-badge">${cleanR}</div>
           <div class="station-bus-timing">
             <strong>${etaText}</strong>
-            <small>${dep.departure ? (dep.departure.slice(11, 16) || dep.departure) : 'Scheduled'}</small>
+            <small>${dep.departure ? (dep.departure.slice(11, 16) || dep.departure) : 'Planned time'}</small>
           </div>
         </div>
         <button type="button" class="btn-draw-station-route">🗺️ View Route</button>
@@ -1436,7 +1436,7 @@ async function openStationExplorer(stopId, stopName, distLabel) {
     });
   } catch (err) {
     if (container && requestId === stationRequest && !sheet.hidden) {
-      container.replaceChildren(element('p', 'Could not load timetable.'));
+      container.replaceChildren(element('p', 'Could not load bus times.'));
     }
   }
 }
@@ -1560,7 +1560,7 @@ function setActiveLocField(field) {
   if (field === 'pickup') {
     if (rowFrom) rowFrom.classList.add('active-field');
     if (rowTo) rowTo.classList.remove('active-field');
-    if (gpsLabel) gpsLabel.textContent = 'Use GPS for Pickup Stop';
+    if (gpsLabel) gpsLabel.textContent = 'Use my location as the start';
     if (fromInput) {
       fromInput.focus();
       triggerLocSearch(fromInput.value);
@@ -1568,7 +1568,7 @@ function setActiveLocField(field) {
   } else {
     if (rowTo) rowTo.classList.add('active-field');
     if (rowFrom) rowFrom.classList.remove('active-field');
-    if (gpsLabel) gpsLabel.textContent = 'Use GPS for Destination';
+    if (gpsLabel) gpsLabel.textContent = 'Use my location as the destination';
     if (toInput) {
       toInput.focus();
       triggerLocSearch(toInput.value);
@@ -2038,7 +2038,7 @@ if (hotspotsBtn) {
     if (!hotspotsActive) {
       hotspots.clearLayers();
       safeSetText('map-headline', 'Delhi bus network');
-      safeSetText('map-description', 'Live buses moving across Delhi · checks every 1s · provider updates may be slower');
+      safeSetText('map-description', 'Find buses on the map. We check for updates every second.');
       return;
     }
     safeSetText('map-headline', '🔥 Rush-Hour Crowding Hotspots');
@@ -2068,16 +2068,16 @@ if (hotspotsBtn) {
             <h4>${item.from_stop || 'Transit Stretch'}</h4>
             <div class="hotspot-stats">
               <div><small>Estimated Load</small><strong>~${Math.round(item.load_est)} riders</strong></div>
-              <div><small>Crowd Ratio</small><strong class="hotspot-ratio">${item.ratio}x</strong></div>
+              <div><small>Crowd compared with usual</small><strong class="hotspot-ratio">${item.ratio}x</strong></div>
             </div>
-            <div class="hotspot-meta"><span>🕒 Peak slot: ~${timeSlot}</span><span class="hotspot-level-pill ${item.level}">${item.level.toUpperCase()}</span></div>
+            <div class="hotspot-meta"><span>🕒 Busy around ~${timeSlot}</span><span class="hotspot-level-pill ${item.level}">${item.level.toUpperCase()}</span></div>
           `;
           marker.bindPopup(popupContent).addTo(hotspots);
         }
       });
       if (pts.length) map.fitBounds(L.latLngBounds(pts), { padding: [40, 40] });
     } catch (err) {
-      safeSetText('map-description', 'Hotspots unavailable: ' + err.message);
+      safeSetText('map-description', 'Could not load busy routes. ' + err.message);
     }
   };
 }
@@ -2087,7 +2087,7 @@ document.querySelectorAll('input[name=bus-type]').forEach(r => {
   r.checked = r.value === preference;
   r.onchange = () => {
     saveLocal('transit.busType', r.value);
-    $('bus-type-note').textContent = r.value === 'all' ? 'Showing all buses. Bus type is unverified.' : 'Preference saved. AC / Non-AC filtering awaits verified vehicle data; all buses remain visible.';
+    $('bus-type-note').textContent = r.value === 'all' ? 'Showing all buses. The bus type may be different today.' : 'Choice saved. Bus types are not known yet, so all buses are shown.';
   };
 });
 if ($('profile-button')) $('profile-button').onclick = () => { $('rider-name').value = readSaved('transit.name', ''); $('profile-dialog').showModal(); };
@@ -2112,10 +2112,10 @@ planButton.onclick = async () => {
   const typedDestination = $('destination-search').value.trim();
   const dest = typedDestination === window.destinationName ? window.destinationCoordinates : typedDestination;
   if (!origin || !dest || origin === 'Current location') {
-    journeyOutput.textContent = 'Select a pickup stop and destination stop to plan your journey.';
+    journeyOutput.textContent = 'Choose your starting stop and destination.';
     return;
   }
-  planButton.disabled = true; journeyOutput.textContent = 'Finding smart bus journeys…';
+  planButton.disabled = true; journeyOutput.textContent = 'Finding buses for your trip…';
   try {
     const priorityVal = $('journey-priority')?.value || priority?.value || 'fastest';
     if ($('journey-engine')?.value === 'transportstack') {
@@ -2155,7 +2155,7 @@ planButton.onclick = async () => {
       } else if (isTop) {
         recBadgeText = priorityVal === 'comfortable' ? 'Recommended · comfort' : 'Recommended · fastest';
       } else if (isComfortable) {
-        recBadgeText = 'Lower historical crowding';
+        recBadgeText = 'Usually less crowded';
       }
 
       // Filter all active buses on this route corridor
@@ -2202,7 +2202,7 @@ planButton.onclick = async () => {
           <div class="journey-fleet-banner scheduled">
             <div class="fleet-count-line">
               <span class="sched-icon">🕒</span>
-              <span>No fresh GPS position for this route</span>
+              <span>No recent bus location for this route</span>
             </div>
           </div>
         `;
@@ -2219,7 +2219,7 @@ planButton.onclick = async () => {
       if (recBadgeText) {
         html += `<div class="smart-rec-badge ${isComfortable ? 'seat-green' : 'speed-blue'}">${recBadgeText}</div>`;
       }
-      const crowdLabel = o.crowding === 'seats' ? 'Seats likely' : (o.crowding === 'standing' ? 'Standing room' : (o.crowding === 'crowded' ? 'High crowding' : 'No crowding data'));
+      const crowdLabel = o.crowding === 'seats' ? 'Seats likely' : (o.crowding === 'standing' ? 'May need to stand' : (o.crowding === 'crowded' ? 'Crowded' : 'Crowd unknown'));
       const crowdClass = o.crowding === 'crowded' ? 'alert-crowd' : (o.crowding === 'standing' ? 'standing' : (o.crowding === 'seats' ? 'seats' : 'unknown'));
 
       // Multi-leg breakdown HTML
@@ -2237,7 +2237,7 @@ planButton.onclick = async () => {
               </div>
               ${lIdx < o.legs.length - 1 ? `
                 <div class="leg-transfer-divider">
-                  <span>🔁 Interchange at <strong>${o.legs[lIdx].alight.name}</strong> · ~${o.transfer_min || 3} min buffer</span>
+                  <span>🔁 Change buses at <strong>${o.legs[lIdx].alight.name}</strong> · ~${o.transfer_min || 3} min to change buses</span>
                 </div>
               ` : ''}
             `).join('')}
@@ -2271,11 +2271,11 @@ planButton.onclick = async () => {
           <span class="smart-chip">Wait ${o.wait_min} min</span>
           <span class="smart-chip">Ride ${o.ride_min} min</span>
         </div>
-        <div class="crowding-label-row"><span class="crowding-heading">Historical crowding</span><span class="smart-crowd-chip ${crowdClass}">● ${crowdLabel}</span></div>
-        ${o.transfers && o.transfer_stop && (!o.legs || o.legs.length <= 1) ? `<div class="smart-transfer-info">🔁 Change bus at <strong>${o.transfer_stop}</strong> · ~${o.transfer_min} min buffer</div>` : ''}
+        <div class="crowding-label-row"><span class="crowding-heading">Crowd estimate</span><span class="smart-crowd-chip ${crowdClass}">● ${crowdLabel}</span></div>
+        ${o.transfers && o.transfer_stop && (!o.legs || o.legs.length <= 1) ? `<div class="smart-transfer-info">🔁 Change bus at <strong>${o.transfer_stop}</strong> · ~${o.transfer_min} min to change buses</div>` : ''}
         ${legsHtml}
-        <p class="journey-time-basis">${o.time_basis || 'Timing estimate'}${d.synthetic ? ' · Synthetic demo' : ''}</p>
-        <div class="crowding-reliability"><span>Historical</span><span>${Math.round((o.crowding_coverage || 0) * 100)}% coverage</span><span>${o.confidence || 'low'} sample</span></div><small class="crowding-disclaimer">Historical estimate · no seat guarantee</small>
+        <p class="journey-time-basis">${d.synthetic ? 'Demo journey · not a real bus service' : 'Travel time uses planned bus times. Delays may change it.'}</p>
+        <div class="crowding-reliability"><span>Based on past tickets</span><span>Info for ${Math.round((o.crowding_coverage || 0) * 100)}% of this route</span></div><small class="crowding-disclaimer">This is an estimate, not a live passenger count. Seats may not be available.</small>
         ${fleetPreviewHtml}
         <div class="journey-fare-row">
           <div class="fare-pills-wrap">
@@ -2284,7 +2284,7 @@ planButton.onclick = async () => {
           </div>
         </div>
         <div class="journey-card-actions-single">
-          <button type="button" class="btn-open-checkpoint-timeline">🚌 View route & stops ›</button>
+          <button type="button" class="btn-open-checkpoint-timeline">🚌 See route & stops ›</button>
         </div>
       `;
 
@@ -2292,14 +2292,14 @@ planButton.onclick = async () => {
       window.TransitUI?.enhanceJourneyCard(card);
       const detail = element('details', ''); detail.className = 'journey-details';
       detail.onclick = event => event.stopPropagation();
-      detail.append(element('summary', 'Schedule & crowding details'));
+      detail.append(element('summary', 'Bus times & crowd details'));
       for (const selector of ['.journey-time-basis', '.crowding-reliability', '.crowding-disclaimer', '.journey-fleet-banner']) {
         const section = card.querySelector(selector); if (section) detail.append(section);
       }
       card.querySelector('.journey-card-actions-single').before(detail);
       card.querySelectorAll('.stop-name, .leg-step-stops, .leg-step-route, .smart-route-badge, .smart-rec-badge, .smart-chip, .journey-time-basis, .smart-transfer-info, .leg-transfer-divider').forEach(el => { el.title = el.textContent.trim(); });
       const reliability = card.querySelector('.crowding-reliability');
-      if (reliability) reliability.setAttribute('aria-label', `Historical ticket estimates: ${Math.round((o.crowding_coverage || 0)*100)} percent stretch coverage; ${o.confidence || 'low'} sample-count confidence. Not a seat guarantee.`);
+      if (reliability) reliability.setAttribute('aria-label', `Crowd estimate from past tickets. Information for ${Math.round((o.crowding_coverage || 0)*100)} percent of this route. Seats may not be available.`);
 
       const showRouteOnMap = (e) => {
         if (e) e.stopPropagation();
@@ -2471,7 +2471,7 @@ planButton.onclick = async () => {
 };
 
 const noteEl = $('bus-type-note');
-const typeMessage = () => { if (noteEl) noteEl.textContent = activeBusType === 'all' ? 'Showing all live buses. AC type, when known, is inferred from October tickets.' : 'Map filter: ' + (activeBusType === 'ac' ? 'AC' : 'Non-AC') + ' from consistent October ticket evidence. Unknown vehicles are hidden; journey options are not filtered.'; };
+const typeMessage = () => { if (noteEl) noteEl.textContent = activeBusType === 'all' ? 'Showing all buses. AC and Non-AC labels use past tickets and may be different today.' : 'Showing ' + (activeBusType === 'ac' ? 'AC' : 'Non-AC') + ' buses based on past tickets. Buses with an unknown type are hidden. Trip searches still include all buses.'; };
 activeBusType = ['ac', 'non-ac'].includes(preference) ? preference : 'all';
 function setBusType(value) {
   activeBusType = ['ac', 'non-ac'].includes(value) ? value : 'all';

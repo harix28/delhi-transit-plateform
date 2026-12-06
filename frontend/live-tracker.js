@@ -11,14 +11,14 @@
     return /(?:UP|DOWN)$/.test(code) ? route === code : baseCode(route) === code;
   }
   function feedMessage(data) {
-    if (data.synthetic) return 'Demo fleet · simulated';
+    if (data.synthetic) return 'Demo buses · not real locations';
     if (!data.available) {
-      return ({missing_key: 'Live GPS is not configured', unauthorized: 'GPS provider access denied',
-        timeout: 'GPS provider timed out', rate_limited: 'GPS provider rate limit · waiting to retry', invalid_feed: 'GPS feed could not be read'})[data.reason] || 'Live GPS temporarily unavailable';
+      return ({missing_key: 'Live bus locations are not available yet', unauthorized: 'Live bus locations are not available right now',
+        timeout: 'Bus locations are taking longer to load', rate_limited: 'Bus updates are paused. Trying again shortly', invalid_feed: 'Could not load bus locations. Trying again'})[data.reason] || 'Bus locations are unavailable. Please try again shortly';
     }
     const fresh = (data.vehicles || []).filter(v => !v.stale).length;
-    if (!fresh) return data.vehicles?.length ? 'No fresh GPS positions · last reports are outdated' : 'GPS connected · no buses reported';
-    return `${fresh} ${fresh === 1 ? 'bus' : 'buses'} · live GPS`;
+    if (!fresh) return data.vehicles?.length ? 'Bus locations are too old to show' : 'No bus locations to show right now';
+    return `${fresh} ${fresh === 1 ? 'bus' : 'buses'} · on the map`;
   }
   const api = {matchesRoute, feedMessage};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

@@ -17,9 +17,9 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icon.svg?v=20261124-ui4">
   <link rel="apple-touch-icon" href="/assets/icon.svg?v=20261124-ui4">
   <link rel="stylesheet" href="/assets/styles.css?v=20261124-ui4">
-  <link rel="stylesheet" href="/assets/redesign.css?v=20261206-app5">
+  <link rel="stylesheet" href="/assets/redesign.css?v=20261206-simple6">
   <link rel="stylesheet" href="/assets/layout.css?v=20261204">
-  <link rel="stylesheet" href="/assets/night.css?v=20261206-app5">
+  <link rel="stylesheet" href="/assets/night.css?v=20261206-simple6">
 </head>
 
 <body>
@@ -234,12 +234,12 @@
               <!-- Date/Time and Priority options stack -->
               <details class="planner-advanced"><summary>Journey options</summary><div class="planner-options-stack">
                 <div class="planner-field-block">
-                  <label for="journey-engine" class="planner-field-label">Planner</label>
+                  <label for="journey-engine" class="planner-field-label">Find routes with</label>
                   <select id="journey-engine" class="planner-priority-select">
-                    <option value="local" selected>Delhi Transit planner</option>
-                    <option value="transportstack">Transport Stack bus planner</option>
+                    <option value="local" selected>Delhi Transit</option>
+                    <option value="transportstack">Another route finder</option>
                   </select>
-                  <p id="journey-engine-note" hidden>Provider routes use their own walking and interchange choices. Historical crowding ranking is available with the crowding-aware planner.</p>
+                  <p id="journey-engine-note" hidden>This option may suggest different walks and bus changes. Choose Delhi Transit to compare crowd estimates.</p>
                 </div>
                 <div class="planner-field-block">
                   <div class="planner-block-header">
@@ -250,8 +250,8 @@
                 </div>
 
                 <div class="planner-field-block">
-                  <label for="journey-priority" class="planner-field-label">Journey preference</label>
-                  <select id="journey-priority" class="planner-priority-select" aria-label="Journey priority">
+                  <label for="journey-priority" class="planner-field-label">What matters to you?</label>
+                  <select id="journey-priority" class="planner-priority-select" aria-label="What matters to you?">
                     <option value="fastest" selected>Fastest journey</option>
                     <option value="comfortable">Less crowded journey</option>
                   </select>
@@ -265,7 +265,7 @@
                   </select>
                 </div>
                 <div class="planner-field-block">
-                  <label for="journey-transfers" class="planner-field-label">Bus changes</label>
+                  <label for="journey-transfers" class="planner-field-label">Change buses?</label>
                   <select id="journey-transfers" class="planner-priority-select">
                     <option value="1" selected>Direct or one bus change</option>
                     <option value="0">Direct buses only</option>
@@ -387,17 +387,17 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/assets/vehicle-motion.js?v=20261124-ui4" defer></script>
-  <script src="/assets/live-tracker.js?v=20261206-app5" defer></script>
+  <script src="/assets/live-tracker.js?v=20261206-simple6" defer></script>
   <script src="/assets/trip-cost.js?v=20261204" defer></script>
-  <script src="/assets/rider.js?v=20261206-app5" defer></script>
-  <script src="/assets/mobile-flow.js?v=20261206-app5" defer></script>
-  <script src="/assets/trip-tools.js?v=20261204" defer></script>
-  <script src="/assets/night-ui.js?v=20261206-app5" defer></script>
+  <script src="/assets/rider.js?v=20261206-simple6" defer></script>
+  <script src="/assets/mobile-flow.js?v=20261206-simple6" defer></script>
+  <script src="/assets/trip-tools.js?v=20261206-simple6" defer></script>
+  <script src="/assets/night-ui.js?v=20261206-simple6" defer></script>
   <dialog id="profile-dialog">
     <form method="dialog"><button class="close-profile" aria-label="Close profile">×</button></form>
     <div class="profile-avatar">♙</div>
     <h2>Your rider profile</h2>
-    <p>Preferences and recent destinations are stored on this device.</p><label for="rider-name">Your name</label><input
+    <p>Your settings and recent stops are saved in this browser.</p><label for="rider-name">Your name</label><input
       id="rider-name" maxlength="40" placeholder="Enter your name"><button id="save-profile" class="search-button">Save
       profile</button>
     <p id="profile-status" aria-live="polite"></p>
@@ -448,7 +448,7 @@
     <div class="loc-search-quick-actions" id="loc-search-quick-actions">
       <button type="button" id="btn-picker-use-gps" class="btn-picker-gps">
         <span class="gps-dot-icon">⌖</span>
-        <span id="picker-gps-label">Use GPS for Pickup</span>
+        <span id="picker-gps-label">Use my location</span>
       </button>
       <button type="button" id="btn-picker-find-buses" class="btn-picker-find" hidden>
         <span>Search Bus Journeys ›</span>

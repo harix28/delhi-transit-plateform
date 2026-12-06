@@ -25,12 +25,12 @@ test('resolved internal IDs retain the selected direction', () => {
   assert.equal(matchesRoute(down, 'code:73DOWN'), true);
 });
 test('feed messages distinguish missing access, empty feeds, stale reports and demos', () => {
-  assert.match(feedMessage({available:false, reason:'missing_key'}), /not configured/);
-  assert.match(feedMessage({available:false, reason:'unauthorized'}), /denied/);
-  assert.match(feedMessage({available:true, vehicles:[]}), /no buses reported/);
-  assert.match(feedMessage({available:true, vehicles:[{stale:true}]}), /outdated/);
+  assert.match(feedMessage({available:false, reason:'missing_key'}), /not available yet/);
+  assert.match(feedMessage({available:false, reason:'unauthorized'}), /not available right now/);
+  assert.match(feedMessage({available:true, vehicles:[]}), /No bus locations/);
+  assert.match(feedMessage({available:true, vehicles:[{stale:true}]}), /too old/);
   assert.match(feedMessage({available:true, vehicles:[{stale:false}, {stale:true}]}), /^1 bus ·/);
-  assert.match(feedMessage({synthetic:true}), /simulated/);
+  assert.match(feedMessage({synthetic:true}), /not real locations/);
 });
 
 test('one-second tracker updates reuse the shared feed without a second fetch', async () => {

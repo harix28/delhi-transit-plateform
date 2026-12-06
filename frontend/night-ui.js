@@ -18,7 +18,7 @@
   profileButton.setAttribute('aria-label', 'Open profile'); profileButton.innerHTML = icon('profile');
   profileButton.onclick = () => showScreen('profile'); topbar.append(wordmark, profileButton);
   document.querySelector('.workspace').before(topbar);
-  const screenNames={plan:'Plan a journey',fare:'Trip cost',map:'Live map',nearby:'Nearby stops',profile:'Your profile',saved:'Saved stops',help:'Help & data guide'};
+  const screenNames={plan:'Plan a journey',fare:'Trip cost',map:'Live map',nearby:'Nearby stops',profile:'Your profile',saved:'Saved stops',help:'Help'};
   const appTitle=element('span','');appTitle.className='app-section-title';topbar.prepend(appTitle);
   const railBrand=wordmark.cloneNode(true);railBrand.classList.add('rail-brand');rail.before(railBrand);
   const railFooter=element('div','');railFooter.className='rail-footer';railFooter.innerHTML=uiIcon('stop');railFooter.append(element('span','Delhi city buses'));rail.after(railFooter);
@@ -38,7 +38,7 @@
     if (subtitle) subtitle.textContent = current === 'nearby' ? 'Find a stop and check its next departures.' : 'Choose two stops to find your bus.';
   }
   window.decorateNightScreens = compactHeading; compactHeading();
-  const subtitles = {fare:'Check the fare before you travel.',saved:'Your regular stops, ready when you are.',help:'A quick guide to travelling with the app.'};
+  const subtitles = {fare:'See how much your trip may cost.',saved:'Your regular stops, ready when you are.',help:'A quick guide to travelling with the app.'};
   for (const name of ['fare','profile','saved','help']) {
     const panel = $(name+'-screen'), title = panel?.querySelector(':scope > h1');
     if (!title) continue;
@@ -84,13 +84,13 @@
     }
     host.append(detail); return detail;
   }
-  const routeOptions = groupFields(['cost-connections','cost-depart','cost-type'],'Route & departure options',$('cost-route-fields'),'cost-route-options');
+  const routeOptions = groupFields(['cost-connections','cost-depart','cost-type'],'Bus changes & travel time',$('cost-route-fields'),'cost-route-options');
   const fareHint = $('cost-route-fields').querySelector('.field-hint');if(fareHint)routeOptions.append(fareHint);
-  const extraOptions = element('details','');extraOptions.className='cost-extra-options';extraOptions.append(element('summary','Passengers & return trip'));
+  const extraOptions = element('details','');extraOptions.className='cost-extra-options';extraOptions.append(element('summary','Travellers & return trip'));
   const passengerFields=document.querySelector('.cost-two-columns'); passengerFields.before(extraOptions);extraOptions.append(passengerFields);
-  const auth = $('auth-entry'), authDetail=element('details','');authDetail.className='profile-group';authDetail.append(element('summary','Sign in to your account'));auth.before(authDetail);authDetail.append(auth);
+  const auth = $('auth-entry'), authDetail=element('details','');authDetail.className='profile-group';authDetail.append(element('summary','Sign in'));auth.before(authDetail);authDetail.append(auth);
   new MutationObserver(()=>{authDetail.hidden=auth.hidden;}).observe(auth,{attributes:true,attributeFilter:['hidden']});
-  const profileSettings=$('rider-settings'), settingsDetail=element('details','');settingsDetail.className='profile-group';settingsDetail.append(element('summary','Travel & display preferences'));profileSettings.before(settingsDetail);settingsDetail.append(profileSettings);
+  const profileSettings=$('rider-settings'), settingsDetail=element('details','');settingsDetail.className='profile-group';settingsDetail.append(element('summary','Travel & screen settings'));profileSettings.before(settingsDetail);settingsDetail.append(profileSettings);
   const mapPreferences=$('profile-preferences').closest('.surface');
   if(mapPreferences)settingsDetail.append(mapPreferences);
   const tools=document.querySelector('.profile-shortcuts');if(tools)settingsDetail.before(tools);
@@ -98,7 +98,7 @@
     const button=$(id);if(button)button.insertAdjacentHTML('afterbegin',uiIcon(mark));
   }
   window.TransitUI={busIcon:icon('bus'),stopIcon:uiIcon('stop'),enhanceJourneyCard(card){
-    const action=card.querySelector('.btn-open-checkpoint-timeline');if(action){action.replaceChildren();action.innerHTML=icon('plan');action.append(element('span','View route & stops'));}
+    const action=card.querySelector('.btn-open-checkpoint-timeline');if(action){action.replaceChildren();action.innerHTML=icon('plan');action.append(element('span','See route & stops'));}
   }};
   for(const iconBox of document.querySelectorAll('.stop-icon-col'))iconBox.innerHTML=uiIcon('stop');
   const mapBar=document.querySelector('.full-map-controls-bar');

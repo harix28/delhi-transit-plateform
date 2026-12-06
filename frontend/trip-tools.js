@@ -7,9 +7,9 @@
   screen.innerHTML = `
     <span class="kicker">KNOW BEFORE YOU GO</span><h1>Trip cost</h1>
     <p class="screen-subtitle">One bus or a change along the way. See what each ride costs.</p>
-    <div class="cost-mode" role="group" aria-label="Calculation method">
-      <button type="button" id="cost-route-mode" aria-pressed="true">Find by stops</button>
-      <button type="button" id="cost-distance-mode" aria-pressed="false">Enter distance</button>
+    <div class="cost-mode" role="group" aria-label="How to find the cost">
+      <button type="button" id="cost-route-mode" aria-pressed="true">Choose stops</button>
+      <button type="button" id="cost-distance-mode" aria-pressed="false">Use distance</button>
     </div>
     <form id="cost-form" class="surface">
       <div id="cost-route-fields">
@@ -17,9 +17,9 @@
         <button type="button" id="cost-swap" class="text-button">Swap stops</button>
         <label for="cost-to">To</label><input id="cost-to" list="cost-to-stops" autocomplete="off" placeholder="Search your destination" required maxlength="200"><datalist id="cost-to-stops"></datalist>
         <label for="cost-connections">Route choices</label><select id="cost-connections"><option value="1">Direct and one bus change</option><option value="0">Direct buses only</option></select>
-        <label for="cost-depart">Departure time · India</label><input id="cost-depart" type="datetime-local" required>
-        <label for="cost-type">Estimate fares for</label><select id="cost-type"><option value="non-ac">Non-AC buses</option><option value="ac">AC buses</option></select>
-        <p class="field-hint">Bus type is a fare choice. It does not confirm which type will run.</p>
+        <label for="cost-depart">Travel date & time</label><input id="cost-depart" type="datetime-local" required>
+        <label for="cost-type">Bus type</label><select id="cost-type"><option value="non-ac">Non-AC buses</option><option value="ac">AC buses</option></select>
+        <p class="field-hint">Choose a bus type to check its fare. Your bus may be a different type.</p>
       </div>
       <div id="cost-distance-fields" hidden>
         <label for="cost-leg-count">How many buses?</label><select id="cost-leg-count"><option value="1">One bus · direct</option><option value="2">Two buses · one change</option></select>
@@ -28,16 +28,16 @@
         <div id="cost-second-leg" class="cost-distance-leg" hidden><h2>Second bus</h2><label for="cost-km-2">Distance on this bus (km)</label><input id="cost-km-2" type="number" min="0.01" max="300" step="0.01" placeholder="e.g. 4" disabled required>
           <label for="cost-type-2">Bus type</label><select id="cost-type-2"><option value="non-ac">Non-AC</option><option value="ac">AC</option></select></div>
       </div>
-      <div class="cost-two-columns"><div><label for="cost-passengers">Adult passengers</label><input id="cost-passengers" type="number" min="1" max="20" step="1" value="1" required></div><div><label for="cost-trip">Journey</label><select id="cost-trip"><option value="one-way">One way</option><option value="return">Return estimate</option></select></div></div>
+      <div class="cost-two-columns"><div><label for="cost-passengers">Adults travelling</label><input id="cost-passengers" type="number" min="1" max="20" step="1" value="1" required></div><div><label for="cost-trip">Journey</label><select id="cost-trip"><option value="one-way">One way</option><option value="return">Return trip</option></select></div></div>
       <button class="primary" id="cost-submit" type="submit">Calculate cost</button>
     </form>
     <p id="cost-status" role="status" aria-live="polite"></p>
     <div id="cost-results" aria-live="polite"></div>
     <details class="cost-explainer surface"><summary>How fares are calculated</summary>
-      <p>Each bus needs a separate ticket. Walking has no bus fare. These are adult city-bus estimates; concessions and special services are not included.</p>
+      <p>You need a new ticket each time you change buses. Walking is free. Prices shown are for adults. Discounts and special buses may have different fares.</p>
       <p>Non-AC: up to 4 km ₹5; up to 10 km ₹10; above 10 km ₹15.</p>
       <p>AC: up to 4 km ₹10; up to 8 km ₹15; up to 12 km ₹20; above 12 km ₹25.</p>
-      <p>Route distances are estimated from map geometry and may differ from official fare stages. Confirm the actual fare before boarding. A return estimate doubles the outward cost; return routes and bus types may differ.</p>
+      <p>We use the map to estimate distance, so the final fare may be different. Check the fare when you board. For a return trip, we double the outward cost. The route back may be different.</p>
       <a href="https://delhitourism.gov.in/transport/city_bus.html" target="_blank" rel="noopener">Published Delhi Tourism fare table</a>
     </details>`;
   $('screen-panels').append(screen);
@@ -58,8 +58,8 @@
             stopChoices.set(label, stop);
             const option = element('option', ''); option.value = label; list.append(option);
           }
-          $('cost-status').textContent = data.stops?.length ? 'Choose a matching stop from the suggestions.' : 'No matching stops. Try a nearby stop name, or enter distance instead.';
-        } catch { if (request === current) $('cost-status').textContent = 'Stop search is unavailable. You can still use Enter distance.'; }
+          $('cost-status').textContent = data.stops?.length ? 'Tap a stop from the list.' : 'No stops found. Try another name, or use distance instead.';
+        } catch { if (request === current) $('cost-status').textContent = 'Stop search is unavailable. You can still use distance.'; }
       }, 250);
     });
   }
@@ -91,7 +91,7 @@
     const card = element('article', ''); card.className = 'surface cost-card';
     card.append(element('span', result.legs.length > 1 ? 'ONE BUS CHANGE' : 'DIRECT · NO BUS CHANGE'), element('h2', title));
     const total = element('strong', money(result.total)); total.className = 'cost-total'; card.append(total);
-    card.append(element('p', result.passengers + ' adult' + (result.passengers === 1 ? '' : 's') + ' · ' + (result.returnTrip ? 'outward + return estimate' : 'one way')));
+    card.append(element('p', result.passengers + ' adult' + (result.passengers === 1 ? '' : 's') + ' · ' + (result.returnTrip ? 'outward + return' : 'one way')));
     result.legs.forEach((leg, i) => {
       const row = element('div', ''); row.className = 'cost-leg';
       row.append(element('strong', 'Bus ' + (i + 1) + (leg.route ? ' · ' + leg.route : '')));
@@ -104,7 +104,7 @@
     if (result.passengers > 1 || result.returnTrip) card.append(element('p', money(result.perPerson) + ' × ' + result.passengers + ' adult' + (result.passengers > 1 ? 's' : '') + (result.returnTrip ? ' × 2 directions' : '') + ' = ' + money(result.total)));
     if (option) {
       card.append(element('p', 'Approx. ' + Math.round(option.total_min) + ' minutes, including ' + Math.ceil(option.walk_min || 0) + ' minutes walking. Walking has no bus fare.'));
-      card.append(element('p', 'Bus distances are estimated from the route map.'));
+      card.append(element('p', 'Distance is worked out from the map. The final fare may be different.'));
     }
     return card;
   }
@@ -123,12 +123,12 @@
       if (from.stop_id === to.stop_id) throw Error('Choose a different destination.');
       searchController = new AbortController();
       $('cost-submit').disabled = true; $('cost-submit').textContent = 'Finding costs…';
-      $('cost-status').textContent = 'Checking scheduled routes. This can take a moment.';
+      $('cost-status').textContent = 'Finding buses and fares. This may take a moment.';
       const params = {from:from.stop_lat+','+from.stop_lon,to:to.stop_lat+','+to.stop_lon,depart:$('cost-depart').value,mode:'fastest',max_options:10,max_walk_m:$('journey-walk').value};
       const query = async maxTransfers => {
         const response = await fetch('/journeys?' + new URLSearchParams({...params,max_transfers:maxTransfers}),{signal:searchController.signal});
         const data = await response.json();
-        if (!response.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Route search is unavailable. Try Enter distance.');
+        if (!response.ok) throw Error(typeof data.detail === 'string' ? data.detail : 'Route search is unavailable. Try Use distance.');
         return data;
       };
       // Keep direct candidates even when connecting journeys fill the fastest-results list.
@@ -149,7 +149,7 @@
         if (!group.length) $('cost-results').append(element('p',connecting && $('cost-connections').value==='0'?'Not included in this search.':'No priced options found in this search.'));
         group.forEach((item,i) => $('cost-results').append(resultCard(item.cost,(i===0?'Lowest estimate found · ':'') + item.cost.legs.map(l=>l.route).join(' + '),item.option)));
       }
-      $('cost-status').textContent = (data.synthetic ? 'Demo data. ' : '') + (found.length ? 'Estimates for the scheduled options found, sorted by cost within each group. This is a limited search; other routes may exist.' : 'No priced route found at this time. Try another departure time or Enter distance.') + (unavailable ? ' Some options had no usable route distance.' : '');
+      $('cost-status').textContent = (data.synthetic ? 'Demo data. ' : '') + (found.length ? 'Lowest fares are shown first in each group. These prices use planned bus times. Other routes may also be available.' : 'Could not find a fare for this trip. Try another time, or use distance.') + (unavailable ? ' We could not work out the distance for some routes.' : '');
       $('cost-results').scrollIntoView({block:'start'});
     } catch (error) {
       if (version === revision && error.name !== 'AbortError') $('cost-status').textContent = error.message;
@@ -165,11 +165,11 @@
     <label for="local-rider-name">Your name</label><input id="local-rider-name" autocomplete="name" maxlength="40" placeholder="What should we call you?">
     <label for="profile-home">Home stop</label><input id="profile-home" maxlength="100" placeholder="e.g. Kashmere Gate">
     <label for="profile-work">Work or college stop</label><input id="profile-work" maxlength="100" placeholder="e.g. AIIMS">
-    <label for="profile-priority">Preferred journey</label><select id="profile-priority"><option value="fastest">Fastest journey</option><option value="comfortable">Less crowded journey</option></select>
+    <label for="profile-priority">What matters to you?</label><select id="profile-priority"><option value="fastest">Fastest journey</option><option value="comfortable">Less crowded journey</option></select>
     <label for="profile-walk">Walk to each stop</label><select id="profile-walk"><option value="200">Up to 200 m</option><option value="400">Up to 400 m</option><option value="800">Up to 800 m</option></select>
     <label class="setting-check"><input type="checkbox" id="profile-large-text">Larger text</label>
-    <label class="setting-check"><input type="checkbox" id="profile-reduce-motion">Reduce animations</label>
-    <button type="submit" class="primary">Save preferences</button><p id="local-profile-status" role="status"></p>`;
+    <label class="setting-check"><input type="checkbox" id="profile-reduce-motion">Less screen movement</label>
+    <button type="submit" class="primary">Save settings</button><p id="local-profile-status" role="status"></p>`;
   $('auth-entry').before(settings);
   const shortcuts = element('div',''); shortcuts.className = 'surface profile-shortcuts';
   shortcuts.innerHTML = `<h2>Your travel tools</h2><button type="button" id="profile-saved" class="settings-row"><span><strong>Saved stops & recent searches</strong><small>Keep your regular stops close</small></span></button><button type="button" id="profile-cost" class="settings-row"><span><strong>Trip cost calculator</strong><small>Direct journeys and bus changes</small></span></button><button type="button" id="profile-use-home" class="text-button">Plan a trip home</button><button type="button" id="profile-use-work" class="text-button">Plan a trip to work or college</button><button type="button" id="profile-clear-history" class="text-button">Clear recent searches</button><p id="profile-tools-status" role="status"></p>`;
@@ -195,7 +195,7 @@
     const next = {home:$('profile-home').value.trim(),work:$('profile-work').value.trim(),priority:$('profile-priority').value,walk:$('profile-walk').value,largeText:$('profile-large-text').checked,reduceMotion:$('profile-reduce-motion').checked};
     const nameSaved = saveLocal('transit.name',name), settingsSaved = saveLocal('transit.riderSettings',next);
     prefs = next; applyPreferences(); renderAccount();
-    $('local-profile-status').textContent = nameSaved && settingsSaved ? 'Preferences saved on this device.' : 'Applied for now. Browser storage is unavailable; some settings may not persist.';
+    $('local-profile-status').textContent = nameSaved && settingsSaved ? 'Settings saved in this browser.' : 'Settings applied for now. This browser could not save them for your next visit.';
   };
   for (const key of ['home','work']) $('profile-use-'+key).onclick = () => {
     if (!prefs[key]) { $('profile-tools-status').textContent = 'Add and save your '+key+' stop above first.'; return; }
