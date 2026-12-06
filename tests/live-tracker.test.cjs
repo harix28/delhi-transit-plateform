@@ -33,6 +33,32 @@ test('feed messages distinguish missing access, empty feeds, stale reports and d
   assert.match(feedMessage({synthetic:true}), /simulated/);
 });
 
+test('one-second tracker updates reuse the shared feed without a second fetch', async () => {
+  const source = fs.readFileSync(path.join(__dirname, '../frontend/rider.js'), 'utf8');
+  const polling = source.slice(source.indexOf('function startAutoTrackerPolling()'), source.indexOf('const closeTrackerBtn'));
+  let tick, interval;
+  const updates = [];
+  const fresh = {id:'BUS1', timestamp:1001, stale:false};
+  const context = vm.createContext({
+    trackerAutoTimer:null, trackerFeedRevision:-1, feedRevision:1, feedRequest:null,
+    currentTrackedVehicle:{id:'BUS1',timestamp:1000}, vehicles:[fresh],
+    currentTrackedRouteId:'2206',currentTrackedRouteName:'73',currentTrackedSegments:null,
+    document:{hidden:false}, $:()=>({hidden:false}),
+    setInterval:(fn,ms)=>{tick=fn;interval=ms;return 1;},clearInterval(){},
+    openBusTracker:async (...args)=>updates.push(args)
+  });
+  vm.runInContext(polling, context);
+  context.startAutoTrackerPolling();
+  assert.equal(interval,1000);
+  await tick();
+  assert.equal(updates.length,0,'unchanged feed should not redraw');
+  context.feedRevision=2;
+  await tick();
+  assert.equal(updates.length,1);
+  assert.equal(updates[0][0],fresh);
+  assert.equal(updates[0][4],true,'update the open tracker in place');
+});
+
 test('tracker opens route details while historical crowding is still pending and ignores an obsolete response', async () => {
   const source = fs.readFileSync(path.join(__dirname, '../frontend/rider.js'), 'utf8');
   const tracker = source.slice(source.indexOf('let currentTrackedVehicle'), source.indexOf('// Auto-Streaming Live Bus Tracker'));

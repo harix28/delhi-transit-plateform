@@ -120,7 +120,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
   const regEl = $('tracker-bus-reg');
   if (regEl) {
     if (vehicle && vehicle.timestamp) {
-      const timeStr = new Date(vehicle.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+      const timeStr = new Date(vehicle.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' });
       regEl.textContent = `${busId} · Updated ${timeStr}`;
     } else {
       regEl.textContent = `${busId} · Live Station Tracker`;
@@ -295,7 +295,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
         const pinWrap = node.querySelector('.station-pin-wrap');
         if (pinWrap) {
           if (isCurrent) {
-            pinWrap.innerHTML = `<div class="station-bus-pin" title="Bus is here"><span class="pin-bus-icon">🚌</span></div>`;
+            pinWrap.innerHTML = `<div class="station-bus-pin" title="Bus is here"><span class="pin-bus-icon">${window.TransitUI?.busIcon || '🚌'}</span></div>`;
           } else if (isPassed) {
             pinWrap.innerHTML = `<div class="station-check-dot">✓</div>`;
           } else {
@@ -371,7 +371,7 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
           const pinWrapper = element('div', '');
           pinWrapper.className = 'station-pin-wrap';
           if (isCurrent) {
-            pinWrapper.innerHTML = `<div class="station-bus-pin" title="Bus is here"><span class="pin-bus-icon">🚌</span></div>`;
+            pinWrapper.innerHTML = `<div class="station-bus-pin" title="Bus is here"><span class="pin-bus-icon">${window.TransitUI?.busIcon || '🚌'}</span></div>`;
           } else if (isPassed) {
             pinWrapper.innerHTML = `<div class="station-check-dot">✓</div>`;
           } else {
@@ -434,9 +434,10 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
           metaRow.append(element('span', `${seqText} ${distText}`));
 
           // Departures timetable expandable toggle
-          const depToggle = element('button', 'Scheduled departures ›');
+          const depToggle = element('button', 'View departures');
           depToggle.type = 'button';
           depToggle.className = 'btn-station-times';
+          depToggle.setAttribute('aria-expanded', 'false');
 
           const depContainer = element('div', '');
           depContainer.className = 'station-departures-box';
@@ -446,12 +447,14 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
             e.stopPropagation();
             if (!depContainer.hidden) {
               depContainer.hidden = true;
-              depToggle.textContent = 'Scheduled departures ›';
+              depToggle.setAttribute('aria-expanded', 'false');
+              depToggle.textContent = 'View departures';
               return;
             }
             depContainer.hidden = false;
-            depToggle.textContent = 'Hide departures ‹';
-            depContainer.innerHTML = '<div style="font-size:11.5px;color:#64748b;">Checking departures…</div>';
+            depToggle.setAttribute('aria-expanded', 'true');
+            depToggle.textContent = 'Hide departures';
+            depContainer.innerHTML = '<div class="departures-loading">Checking departures…</div>';
             try {
               const res = await get('/transit/stops/' + encodeURIComponent(stop.stop_id) + '/departures');
               depContainer.replaceChildren();
@@ -460,13 +463,13 @@ async function openBusTracker(vehicle, routeId, routeName, segments, isBackgroun
               } else {
                 res.departures.slice(0, 8).forEach(dep => {
                   const cleanDepR = formatRoute(dep.route);
-                  const row = element('div', '');
+                  const row = element('button', ''); row.type = 'button';
                   row.className = 'mini-dep-row clickable-dep-route';
                   row.title = `Tap to view Route ${cleanDepR} checkpoints & bus tracking`;
                   row.innerHTML = `
                     <div class="dep-badge-col">
                       <span class="mini-dep-badge">${cleanDepR}</span>
-                      <span class="mini-dep-view">View Route ➔</span>
+                      <span class="mini-dep-view">View route</span>
                     </div>
                     <div class="dep-time-col">
                       <strong>In ${Math.ceil(dep.minutes)} min</strong>
@@ -534,7 +537,7 @@ function startAutoTrackerPolling() {
     }
     try {
       if (document.hidden) return;
-      await refresh();
+      if (feedRequest) await feedRequest;
       if (trackerFeedRevision === feedRevision) return;
       trackerFeedRevision = feedRevision;
       if (currentTrackedVehicle && currentTrackedVehicle.id) {
@@ -547,7 +550,7 @@ function startAutoTrackerPolling() {
       }
       await openBusTracker(currentTrackedVehicle, currentTrackedRouteId, currentTrackedRouteName, currentTrackedSegments, true);
     } catch (_) { }
-  }, 2000);
+  }, 1000);
 }
 
 function stopAutoTrackerPolling() {
@@ -721,7 +724,7 @@ function openDigitalTicket(routeCode, fromStop, toStop, fareObj, isAC) {
 
   const initialFare = isAC ? fareObj.ac : fareObj.standard;
   safeSetText('ticket-fare-val', '₹' + initialFare);
-  safeSetText('ticket-booking-time', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ', Today');
+  safeSetText('ticket-booking-time', new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' }) + ', Today');
   safeSetText('ticket-hash-code', 'DTC-DEL-' + Math.floor(100000 + Math.random() * 900000));
 
   const standardRadio = document.querySelector('input[name="pass-type"][value="standard"]');
@@ -965,7 +968,7 @@ function paint() {
     visibleIds.add(v.id);
     const isAC = v.bus_type === 'ac';
     const typeLabel = isAC ? '❄ Electric AC' : (v.bus_type === 'non-ac' ? 'Standard Non-AC' : 'DTC Bus');
-    const updateTime = v.timestamp ? new Date(v.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now';
+    const updateTime = v.timestamp ? new Date(v.timestamp * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Kolkata' }) : 'Just now';
 
     let html, size, anchor;
     if (zoom >= 15 || filter) {
@@ -1046,6 +1049,10 @@ function updateFeedStatus(data) {
   feedSynthetic = !!data.synthetic;
   const text = TransitTracker.feedMessage(data);
   safeSetText('full-map-fleet-count', text);
+  let freshness = $('map-feed-freshness');
+  if (!freshness) {freshness=element('p','');freshness.id='map-feed-freshness';freshness.className='map-feed-freshness';$('full-map-controls-bar').append(freshness);}
+  const feedTime = data.feed_timestamp ? new Date(data.feed_timestamp * 1000).toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'Asia/Kolkata'}) : null;
+  freshness.textContent = data.reason === 'rate_limited' ? 'Provider rate limit · waiting to retry' : 'Checks every 1s' + (feedTime ? ' · GPS feed ' + feedTime : ' · waiting for GPS');
   safeSetText('dataset-pill', feedSynthetic ? 'Demo' : data.available && data.vehicles?.some(v => !v.stale) ? 'Live GPS' : 'GPS unavailable');
   safeSetText('data-notice', feedSynthetic ? 'Simulated positions for demonstration' : data.source);
   let banner = $('feed-status');
@@ -1329,7 +1336,7 @@ function renderEtaRows(host, result) {
     host.append(element('p', 'No fresh arrival predictions for this stop. This does not mean there are no buses.'));
     return;
   }
-  host.append(element('p', 'Transport Stack predictions · refreshes every 30 seconds · arrivals may change'));
+  host.append(element('p', 'Transport Stack predictions · checks every 1 second · arrivals may change'));
   for (const prediction of result.predictions.slice(0, 12)) {
     const row = element('div', ''); row.className = 'station-bus-row';
     const info = element('div', ''); info.className = 'station-bus-info';
@@ -1344,6 +1351,7 @@ function renderEtaRows(host, result) {
 }
 
 async function refreshStationEtas(stopId, requestId) {
+  const started = Date.now();
   clearTimeout(stationEtaTimer);
   const refreshId = ++stationEtaRequest;
   const sheet = $('station-explorer-sheet');
@@ -1359,7 +1367,7 @@ async function refreshStationEtas(stopId, requestId) {
     }
   }
   if (requestId === stationRequest && refreshId === stationEtaRequest && !sheet.hidden) {
-    stationEtaTimer = setTimeout(() => refreshStationEtas(stopId, requestId), 30000);
+    stationEtaTimer = setTimeout(() => refreshStationEtas(stopId, requestId), Math.max(0, 1000 - (Date.now() - started)));
   }
 }
 
@@ -1492,7 +1500,7 @@ async function nearby(lat, lon) {
 $('locate-me').onclick = () => { if (!navigator.geolocation) return; $('nearby-location').textContent = 'Requesting your location…'; navigator.geolocation.getCurrentPosition(p => { map.setView([p.coords.latitude, p.coords.longitude], 15); nearby(p.coords.latitude, p.coords.longitude); }, () => { $('nearby-location').textContent = 'Location unavailable. Tap the map to choose a location.'; }, { timeout: 12000 }); };
 $('demo-location').textContent = 'Search map area'; $('demo-location').onclick = () => { filter = null; paths.clearLayers(); paint(); const c = map.getCenter(); nearby(c.lat, c.lng); }; map.on('click', e => nearby(e.latlng.lat, e.latlng.lng));
 $('zoom-in').onclick = () => map.zoomIn(); $('zoom-out').onclick = () => map.zoomOut(); $('fit').onclick = () => { filter = null; paths.clearLayers(); map.setView([28.6315, 77.2167], 13); paint(); };
-refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 2000); nearby(28.6315, 77.2167);
+refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 1000); nearby(28.6315, 77.2167);
 const readSaved = (key, fallback) => { try { return JSON.parse(localStorage.getItem(key)) ?? fallback; } catch { return fallback; } };
 const saveLocal = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
 let recent = readSaved('transit.recents', []); if (!Array.isArray(recent)) recent = [];
@@ -2030,7 +2038,7 @@ if (hotspotsBtn) {
     if (!hotspotsActive) {
       hotspots.clearLayers();
       safeSetText('map-headline', 'Delhi bus network');
-      safeSetText('map-description', 'Live buses moving across Delhi · checks every 2s · provider updates may be slower');
+      safeSetText('map-description', 'Live buses moving across Delhi · checks every 1s · provider updates may be slower');
       return;
     }
     safeSetText('map-headline', '🔥 Rush-Hour Crowding Hotspots');

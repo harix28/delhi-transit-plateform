@@ -4,6 +4,8 @@ import time
 import threading
 import re
 import math
+import hashlib
+from src.http_retry import retry_delay as _retry_delay
 from functools import lru_cache
 from src.config import ROOT, load_config, resolve
 import httpx
@@ -15,8 +17,26 @@ _refresh_pending = threading.Event()
 _refresh_guard = threading.Lock()
 _cache = None
 _fetched = 0
+_retry_at = 0
 _sim_coords = None
-REFRESH_SECONDS = max(5, int(os.getenv("TRANSIT_FEED_REFRESH_SECONDS", "10")))
+REFRESH_SECONDS = max(1, int(os.getenv("TRANSIT_FEED_REFRESH_SECONDS", "1")))
+
+
+@lru_cache(maxsize=1)
+def _feed_http_client():
+    # Reuse TLS/HTTP connections for the shared one-second polling loop.
+    return httpx.Client(timeout=10, follow_redirects=False,
+                        limits=httpx.Limits(max_connections=1, max_keepalive_connections=1))
+
+
+def _request_feed(url, **kwargs):
+    return _feed_http_client().get(url, **kwargs)
+
+
+def close_feed_client():
+    if _feed_http_client.cache_info().currsize:
+        _feed_http_client().close()
+        _feed_http_client.cache_clear()
 
 
 def clean_route_name(name: str) -> str:
@@ -148,6 +168,8 @@ def get_vehicles():
     now = time.time()
     if _cache is None:
         return _refresh_vehicles()
+    if now < _retry_at:
+        return _snapshot(now)
     if now - _fetched >= REFRESH_SECONDS:
         # Serve the last report immediately while one worker contacts the provider.
         # _snapshot still expires individual positions after five minutes.
@@ -167,8 +189,10 @@ def _background_refresh():
 
 
 def _refresh_vehicles():
-    global _cache, _fetched
+    global _cache, _fetched, _retry_at
     now = time.time()
+    if now < _retry_at:
+        return _snapshot(now)
     if _cache is not None and now - _fetched < REFRESH_SECONDS:
         return _snapshot(now)
     # One upstream fetch at a time; other callers never queue behind a timeout.
@@ -182,7 +206,7 @@ def _refresh_vehicles():
         if key:
             try:
                 import logging
-                response = httpx.get(os.getenv("TRANSPORTSTACK_VEHICLE_URL", URL),
+                response = _request_feed(os.getenv("TRANSPORTSTACK_VEHICLE_URL", URL),
                                      headers={"x-api-key": key}, timeout=10, follow_redirects=False)
                 response.raise_for_status()
                 feed = gtfs_realtime_pb2.FeedMessage()
@@ -213,22 +237,30 @@ def _refresh_vehicles():
                         "bus_type_basis": "Historical tickets; not current fleet verification"})
                 result = {"source": "Delhi Transport Stack (Live GTFS-RT)", "available": True,
                           "synthetic": False, "feed_timestamp": int(feed.header.timestamp),
-                          "fetched_at": int(now), "vehicles": vehicles}
+                          "fetched_at": int(now), "vehicles": vehicles,
+                          "revision": hashlib.sha256(response.content).hexdigest()[:24]}
+                _retry_at = 0
             except Exception as exc:
                 import logging
                 reason = "invalid_feed"
                 if isinstance(exc, httpx.HTTPStatusError):
-                    reason = "unauthorized" if exc.response.status_code in (401, 403) else "provider_error"
+                    status = exc.response.status_code
+                    reason = "rate_limited" if status == 429 else "unauthorized" if status in (401, 403) else "provider_error"
+                    if status == 429:
+                        _retry_at = time.time() + _retry_delay(exc.response.headers.get("Retry-After"), time.time())
                 elif isinstance(exc, httpx.TimeoutException):
                     reason = "timeout"
                 elif isinstance(exc, httpx.RequestError):
                     reason = "network_error"
                 result = _unavailable(now, reason)
+                if reason == "rate_limited":
+                    result["retry_at"] = int(_retry_at)
                 logging.getLogger("live").warning("Live feed unavailable (%s)", type(exc).__name__)
         elif load_config().get("synthetic", False):
             result = {"source": "Synthetic demo fleet", "available": True, "synthetic": True,
                       "feed_timestamp": int(now), "fetched_at": int(now),
                       "vehicles": generate_simulated_vehicles(now)}
+        result["poll_interval_seconds"] = REFRESH_SECONDS
         _cache, _fetched = result, now
         return result
     finally:

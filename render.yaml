@@ -7,6 +7,8 @@ services:
     startCommand: python -m uvicorn src.api.main:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /readyz
     envVars:
+      - key: TRANSIT_FEED_REFRESH_SECONDS
+        value: "1"
       - key: TRANSIT_CONFIG
         value: config.yaml
       - key: PYTHON_VERSION

@@ -17,9 +17,9 @@
   <link rel="icon" type="image/svg+xml" href="/assets/icon.svg?v=20261124-ui4">
   <link rel="apple-touch-icon" href="/assets/icon.svg?v=20261124-ui4">
   <link rel="stylesheet" href="/assets/styles.css?v=20261124-ui4">
-  <link rel="stylesheet" href="/assets/redesign.css?v=20261124-ui4">
+  <link rel="stylesheet" href="/assets/redesign.css?v=20261206-live4">
   <link rel="stylesheet" href="/assets/layout.css?v=20261204">
-  <link rel="stylesheet" href="/assets/night.css?v=20261206-nightline2">
+  <link rel="stylesheet" href="/assets/night.css?v=20261206-live4">
 </head>
 
 <body>
@@ -234,7 +234,7 @@
               <!-- Date/Time and Priority options stack -->
               <details class="planner-advanced"><summary>Journey options</summary><div class="planner-options-stack">
                 <div class="planner-field-block">
-                  <label for="journey-engine" class="planner-field-label">JOURNEY PLANNER</label>
+                  <label for="journey-engine" class="planner-field-label">Planner</label>
                   <select id="journey-engine" class="planner-priority-select">
                     <option value="local" selected>Delhi Transit planner</option>
                     <option value="transportstack">Transport Stack bus planner</option>
@@ -243,21 +243,21 @@
                 </div>
                 <div class="planner-field-block">
                   <div class="planner-block-header">
-                    <label for="rider-departure" class="planner-field-label">🕒 DEPARTURE TIME</label>
-                    <button type="button" id="btn-leave-now" class="btn-time-shortcut">⚡ Leave Now</button>
+                    <label for="rider-departure" class="planner-field-label">Departure time</label>
+                    <button type="button" id="btn-leave-now" class="btn-time-shortcut">Leave now</button>
                   </div>
                   <input id="rider-departure" type="datetime-local" class="planner-datetime-input" aria-label="Departure time">
                 </div>
 
                 <div class="planner-field-block">
-                  <label for="journey-priority" class="planner-field-label">⚙️ ROUTING PRIORITY</label>
+                  <label for="journey-priority" class="planner-field-label">Journey preference</label>
                   <select id="journey-priority" class="planner-priority-select" aria-label="Journey priority">
                     <option value="fastest" selected>Fastest journey</option>
                     <option value="comfortable">Less crowded journey</option>
                   </select>
                 </div>
                 <div class="planner-field-block">
-                  <label for="journey-walk" class="planner-field-label">WALK TO EACH STOP</label>
+                  <label for="journey-walk" class="planner-field-label">Walk to each stop</label>
                   <select id="journey-walk" class="planner-priority-select">
                     <option value="200">Up to 200 m</option>
                     <option value="400">Up to 400 m</option>
@@ -265,7 +265,7 @@
                   </select>
                 </div>
                 <div class="planner-field-block">
-                  <label for="journey-transfers" class="planner-field-label">CONNECTIONS</label>
+                  <label for="journey-transfers" class="planner-field-label">Bus changes</label>
                   <select id="journey-transfers" class="planner-priority-select">
                     <option value="1" selected>Direct or one bus change</option>
                     <option value="0">Direct buses only</option>
@@ -387,12 +387,12 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="/assets/vehicle-motion.js?v=20261124-ui4" defer></script>
-  <script src="/assets/live-tracker.js?v=20261202" defer></script>
+  <script src="/assets/live-tracker.js?v=20261206-live4" defer></script>
   <script src="/assets/trip-cost.js?v=20261204" defer></script>
-  <script src="/assets/rider.js?v=20261206-nightline2" defer></script>
-  <script src="/assets/mobile-flow.js?v=20261204" defer></script>
+  <script src="/assets/rider.js?v=20261206-live4" defer></script>
+  <script src="/assets/mobile-flow.js?v=20261206-live4" defer></script>
   <script src="/assets/trip-tools.js?v=20261204" defer></script>
-  <script src="/assets/night-ui.js?v=20261206-nightline2" defer></script>
+  <script src="/assets/night-ui.js?v=20261206-live4" defer></script>
   <dialog id="profile-dialog">
     <form method="dialog"><button class="close-profile" aria-label="Close profile">×</button></form>
     <div class="profile-avatar">♙</div>

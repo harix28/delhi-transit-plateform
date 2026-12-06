@@ -87,7 +87,7 @@
   for(const [id,mark] of [['profile-saved','saved'],['profile-cost','coin'],['profile-use-home','home'],['profile-use-work','work'],['profile-clear-history','history']]) {
     const button=$(id);if(button)button.insertAdjacentHTML('afterbegin',uiIcon(mark));
   }
-  window.TransitUI={stopIcon:uiIcon('stop'),enhanceJourneyCard(card){
+  window.TransitUI={busIcon:icon('bus'),stopIcon:uiIcon('stop'),enhanceJourneyCard(card){
     const action=card.querySelector('.btn-open-checkpoint-timeline');if(action){action.replaceChildren();action.innerHTML=icon('plan');action.append(element('span','View route & stops'));}
   }};
   for(const iconBox of document.querySelectorAll('.stop-icon-col'))iconBox.innerHTML=uiIcon('stop');

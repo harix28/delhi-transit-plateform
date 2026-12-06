@@ -26,7 +26,11 @@ IST = ZoneInfo("Asia/Kolkata")
 @asynccontextmanager
 async def lifespan(app):
     init_planner()
-    yield
+    try:
+        yield
+    finally:
+        from src.live import close_feed_client
+        close_feed_client()
 
 app = FastAPI(title="Delhi Transit Intelligence", version="0.2.0", lifespan=lifespan)
 from src.api.auth import router as auth_router
@@ -241,11 +245,14 @@ app.mount("/assets", StaticFiles(directory=ROOT / "frontend"), name="assets")
 
 @app.get("/vehicles")
 def live_vehicles(request: Request, response: Response):
-    import time
+    import hashlib
     from src.live import get_vehicles
     data = get_vehicles()
-    # The freshness window is included so stale flags are periodically reevaluated.
-    etag = f'"{data["fetched_at"]}-{data["feed_timestamp"]}-{int(time.time() // 10)}"'
+    # Fetching the same provider report again does not require resending thousands
+    # of positions. Still send an update as soon as a freshness flag changes.
+    revision = data.get("revision") or f'{data["fetched_at"]}-{data["feed_timestamp"]}'
+    freshness = hashlib.sha256(bytes(bool(v.get("stale")) for v in data["vehicles"])).hexdigest()[:12]
+    etag = f'"{revision}-{freshness}"'
     headers = {"ETag": etag, "Cache-Control": "no-store"}
     if request.headers.get("if-none-match") == etag:
         return Response(status_code=304, headers=headers)

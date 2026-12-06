@@ -42,7 +42,7 @@ def test_missing_feed_key_never_simulates_real_data(monkeypatch):
 def test_feed_http_errors_report_safe_reasons(monkeypatch, status, reason):
     monkeypatch.setattr(live, "_cache", None)
     monkeypatch.setenv("TRANSPORTSTACK_API_KEY", "secret-test-key")
-    monkeypatch.setattr(live.httpx, "get", lambda *args, **kwargs: live.httpx.Response(
+    monkeypatch.setattr(live, "_request_feed", lambda *args, **kwargs: live.httpx.Response(
         status, request=live.httpx.Request("GET", "https://example.com/feed")))
     result = live.get_vehicles()
     assert result["reason"] == reason
@@ -67,7 +67,7 @@ def test_live_feed_preserves_route_code_and_rejects_old_positions(monkeypatch, r
         entity.vehicle.position.latitude = 28.63
         entity.vehicle.position.longitude = 77.21
         entity.vehicle.timestamp = timestamp
-    monkeypatch.setattr(live.httpx, "get", lambda *args, **kwargs: live.httpx.Response(
+    monkeypatch.setattr(live, "_request_feed", lambda *args, **kwargs: live.httpx.Response(
         200, content=feed.SerializeToString(), request=live.httpx.Request("GET", "https://example.com/feed")))
     result = live.get_vehicles()
     assert result["available"] is True
@@ -89,6 +89,84 @@ def test_demo_fleet_is_explicitly_synthetic(monkeypatch):
     assert result["vehicles"] == [{"id": "demo"}]
 
 
+def test_shared_feed_can_refresh_each_second_without_duplicate_upstream_calls(monkeypatch, route_tables):
+    from google.transit import gtfs_realtime_pb2
+    clock = [1000.0]
+    calls = []
+    feed = gtfs_realtime_pb2.FeedMessage()
+    feed.header.gtfs_realtime_version = "2.0"
+    feed.header.timestamp = 1000
+    def fetch(*args, **kwargs):
+        calls.append(clock[0])
+        return live.httpx.Response(200, content=feed.SerializeToString(),
+            request=live.httpx.Request("GET", "https://example.com/feed"))
+    monkeypatch.setattr(live.time, "time", lambda: clock[0])
+    monkeypatch.setattr(live, "_cache", None)
+    monkeypatch.setattr(live, "_retry_at", 0)
+    monkeypatch.setattr(live, "REFRESH_SECONDS", 1)
+    monkeypatch.setenv("TRANSPORTSTACK_API_KEY", "test-key")
+    monkeypatch.setattr(live, "_request_feed", fetch)
+    assert live._refresh_vehicles()["available"]
+    for point in [1000.1, 1000.5, 1000.99]:
+        clock[0] = point
+        live._refresh_vehicles()
+    assert calls == [1000.0]
+    clock[0] = 1001.0
+    live._refresh_vehicles()
+    live._refresh_vehicles()
+    assert calls == [1000.0, 1001.0]
+
+
+def test_provider_rate_limit_honours_retry_after_even_with_one_second_polling(monkeypatch):
+    clock, calls = [1000.0], []
+    def limited(*args, **kwargs):
+        calls.append(clock[0])
+        return live.httpx.Response(429, headers={"Retry-After": "3"},
+            request=live.httpx.Request("GET", "https://example.com/feed"))
+    monkeypatch.setattr(live.time, "time", lambda: clock[0])
+    monkeypatch.setattr(live, "_cache", None)
+    monkeypatch.setattr(live, "_retry_at", 0)
+    monkeypatch.setattr(live, "REFRESH_SECONDS", 1)
+    monkeypatch.setenv("TRANSPORTSTACK_API_KEY", "test-key")
+    monkeypatch.setattr(live, "_request_feed", limited)
+    result = live._refresh_vehicles()
+    assert result["reason"] == "rate_limited"
+    assert result["retry_at"] == 1003
+    for point in [1001, 1002.99]:
+        clock[0] = point
+        live.get_vehicles()
+        live._refresh_vehicles()
+    assert calls == [1000.0]
+    clock[0] = 1003
+    live._refresh_vehicles()
+    assert calls == [1000.0, 1003]
+
+
+def test_retry_after_date_and_invalid_value():
+    assert live._retry_delay("Thu, 01 Jan 1970 00:16:45 GMT", 1000) == 5
+    assert live._retry_delay(None, 1000) == 5
+
+
+def test_feed_reuses_one_http_connection_pool_and_closes_it(monkeypatch):
+    class Client:
+        closed = False
+        def __init__(self, **kwargs): self.calls = 0
+        def get(self, *args, **kwargs): self.calls += 1; return self.calls
+        def close(self): self.closed = True
+    live.close_feed_client()
+    monkeypatch.setattr(live.httpx, "Client", Client)
+    try:
+        assert live._request_feed("https://example.com/feed") == 1
+        assert live._request_feed("https://example.com/feed") == 2
+        client = live._feed_http_client()
+        assert live._feed_http_client.cache_info().currsize == 1
+        live.close_feed_client()
+        assert client.closed
+        assert live._feed_http_client.cache_info().currsize == 0
+    finally:
+        live.close_feed_client()
+
+
 def test_feed_failure_returns_unavailable_and_uses_cache(monkeypatch):
     monkeypatch.setattr(live, "_cache", None)
     monkeypatch.setenv("TRANSPORTSTACK_API_KEY", "example")
@@ -96,7 +174,7 @@ def test_feed_failure_returns_unavailable_and_uses_cache(monkeypatch):
     def fail(*args, **kwargs):
         calls.append(1)
         raise RuntimeError("upstream failed")
-    monkeypatch.setattr(live.httpx, "get", fail)
+    monkeypatch.setattr(live, "_request_feed", fail)
     assert live.get_vehicles()["available"] is False
     assert live.get_vehicles()["vehicles"] == []
     assert len(calls) == 1

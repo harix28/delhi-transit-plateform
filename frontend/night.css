@@ -34,7 +34,7 @@ body .app { --accent:#d2f578; --tint:#2e3c25; background:var(--night); color:var
 .app .surface h2,.app .section-heading h2 { font-size:17px; font-weight:750; letter-spacing:-.4px; }
 .app .surface p,.app .surface small,.app .screen-subtitle,.app .privacy-note,.app .small-copy { color:var(--muted); line-height:1.7; }
 .app .surface p { font-size:14px; }
-.app .surface label,.app .planner-field-label,.app .loc-input-label { color:#c4cfdd; font-size:13px; font-weight:600; letter-spacing:.02em; }
+.app .surface label,.app .planner-field-label,.app .loc-input-label { color:#c4cfdd; font-size:14px; font-weight:600; letter-spacing:.02em; }
 .app input:not([type=radio]):not([type=checkbox]),.app select,.app .surface input,.app .surface select { background-color:#101720; border-color:#394657; color:#edf2f8; caret-color:var(--accent); border-radius:12px; font-size:16px; min-height:48px; }
 .app input::placeholder { color:#8e9eb3; opacity:1; }
 .app input:focus,.app select:focus { outline:2px solid var(--accent); outline-offset:2px; }
@@ -78,6 +78,15 @@ body .app { --accent:#d2f578; --tint:#2e3c25; background:var(--night); color:var
 .app .bus-preferences input:checked + span { background:#303d28 !important; color:#e6f9c7 !important; border-color:#a9d368 !important; box-shadow:none !important; }
 .app .planner-advanced { border:0; margin:0 0 10px; }
 .app .planner-advanced > summary { color:#aebdd0; font-size:12px; min-height:34px; padding:8px 0; font-weight:500; }
+.app .planner-options-stack { display:grid; gap:18px; margin:8px 0 16px; padding:16px; background:#121b26; border:1px solid #34455a; border-radius:14px; }
+.app .planner-field-block { display:flex; flex-direction:column; gap:8px; min-width:0; }
+.app .planner-options-stack .planner-field-label { color:#dce6f4; font-size:14px; font-weight:600; text-transform:none; letter-spacing:0; line-height:1.5; white-space:normal !important; margin:0; }
+.app .planner-block-header { align-items:center; gap:8px; flex-wrap:wrap !important; white-space:normal !important; }
+.app .btn-time-shortcut { color:#d2edaa; background:#2c3a25; border:1px solid #657f43; border-radius:8px; font-size:13px; font-weight:650; padding:6px 10px; min-height:36px; }
+.app .btn-time-shortcut:hover { background:#3c502e; }
+.app .planner-options-stack input,.app .planner-options-stack select { min-height:48px !important; border-radius:10px !important; padding:12px !important; font-size:16px !important; }
+.app .planner-datetime-input:focus-visible,.app .planner-priority-select:focus-visible { outline:2px solid var(--accent) !important; outline-offset:2px !important; }
+.app #journey-engine-note { color:#b3c3d8; font-size:13px; line-height:1.6; margin:0; }
 .app .planner-datetime-input,.app .planner-priority-select { color:#e9eff6 !important; background:#101720 !important; border-color:#3d4d62 !important; font-size:15px !important; }
 .app .planner-datetime-input:focus,.app .planner-priority-select:focus { border-color:var(--accent) !important; box-shadow:none !important; }
 .app .planner-cost-shortcut { display:none; }
@@ -117,11 +126,15 @@ body .app { --accent:#d2f578; --tint:#2e3c25; background:var(--night); color:var
 .app .cost-mode button { border-radius:9px; font-size:13px; font-weight:650; min-height:44px; color:#9eafc4; }
 .app .cost-mode button[aria-pressed=true] { color:#e4f7c7; background:#303e29; box-shadow:0 2px 8px #0003; }
 .app #cost-form { border-top:1px solid #4a5b39; }
-.app #cost-form label { font-size:12px; margin-top:14px; font-weight:650; }
+.app #cost-form label { font-size:14px; margin-top:14px; font-weight:650; }
 .app #cost-form input,.app #cost-form select { margin-bottom:8px; }
 .app #cost-swap { min-height:32px; padding:4px 0; margin:0; font-size:12px; }
-.app .cost-route-options,.app .cost-extra-options { margin:8px 0 14px; border-top:1px solid var(--line); }
-.app .cost-route-options > summary,.app .cost-extra-options > summary { color:#acbbce; font-size:12px; font-weight:600; }
+.app .cost-route-options,.app .cost-extra-options { margin:12px 0; padding:0 14px; background:#121b26; border:1px solid #34455a; border-radius:12px; }
+.app .cost-route-options[open],.app .cost-extra-options[open] { padding-bottom:14px; }
+.app .cost-route-options > summary,.app .cost-extra-options > summary { color:#dce6f4; font-size:14px; font-weight:600; min-height:48px; padding:14px 0; line-height:1.5; }
+.app #cost-form .cost-route-options label,.app #cost-form .cost-extra-options label { color:#dce6f4; font-size:14px; margin:14px 0 8px; line-height:1.5; }
+.app #cost-form .cost-route-options input,.app #cost-form .cost-route-options select,.app #cost-form .cost-extra-options input,.app #cost-form .cost-extra-options select { margin:0; min-height:48px; }
+.app #cost-form .cost-route-options .field-hint { margin:14px 0 0; color:#b3c3d8; font-size:13px; line-height:1.65; }
 .app .cost-card { position:relative; background:#1c2621; border:1px solid #475d3d; border-radius:18px; box-shadow:none; }
 .app .cost-card > span { color:#bde18e; font-size:11px; letter-spacing:1px; }
 .app .cost-card h2 { font-size:17px; }
@@ -255,6 +268,34 @@ body .app { --accent:#d2f578; --tint:#2e3c25; background:var(--night); color:var
 .app .fleet-chip-bottom,.app .station-meta-row { color:#aac1db; }
 .app .nearest-badge,.app .tracking-badge { color:#ddf3bd; background:#456133; }
 .app .tracker-stations-container,.app .stations-timeline { background:var(--night); }
+.app .bus-tracker-sheet { border:0; box-shadow:none; }
+.app .tracker-stations-container { padding:0 16px 24px; }
+.app .stations-timeline { border:0; border-radius:0; box-shadow:none; padding:0; }
+.app .stations-timeline::before,.app .stations-timeline::after,.app .station-track-col::before,.app .station-track-col::after { content:none; }
+.app .station-node { display:grid; grid-template-columns:28px minmax(0,1fr); gap:10px; min-height:0; }
+.app .station-track-col { width:28px; display:flex; flex-direction:column; align-items:center; align-self:stretch; }
+.app .station-track-line { width:2px; border:0; flex:1; }
+.app .station-track-line.top { flex:0 0 14px; }
+.app .station-pin-wrap { width:28px; height:24px; flex:0 0 24px; }
+.app .station-bus-pin { width:28px; height:28px; border:2px solid #b9de88; animation:none; box-shadow:none; }
+.app .pin-bus-icon svg { width:16px; height:16px; display:block; }
+.app .station-details-col { margin:0 0 12px; padding:14px; min-width:0; }
+.app .station-title-row { display:block; }
+.app .station-node .station-name { color:#edf3fb; font-size:15px; font-weight:700; line-height:1.5; white-space:normal; overflow-wrap:anywhere; }
+.app .station-node.current .station-name { color:#f1f9e8; font-size:16px; font-weight:750; }
+.app .station-node.passed .station-name { color:#bdccdf; font-weight:600; }
+.app .station-badges-wrap { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:8px; white-space:normal !important; }
+.app .station-badges-wrap > span { display:inline-flex; }
+.app .station-badges-wrap .station-crowd-tag,.app .station-badges-wrap .station-status-pill { margin:0; padding:3px 8px; border-radius:6px; font-size:12px; line-height:1.5; letter-spacing:0; }
+.app .station-meta-row { color:#adbed4; font-size:12px; margin-top:7px; line-height:1.5; }
+.app .station-details-col .btn-station-times { display:inline-flex; align-items:center; min-height:40px; padding:8px 12px; margin-top:10px; border:1px solid #49627e; border-radius:8px; background:#24364d; color:#d6e6fa; font:inherit; font-size:13px; font-weight:600; }
+.app .station-details-col .btn-station-times[aria-expanded=true] { border-color:#abc777; color:#e2f4c4; background:#33442b; }
+.app .station-departures-box { background:#101d2d; border:1px solid #344b65; border-radius:10px; padding:8px 12px; color:#c3d3e8; }
+.app .station-departures-box p,.app .departures-loading { color:#c3d3e8; font-size:13px; line-height:1.6; }
+.app .station-departures-box .mini-dep-row { display:flex; width:100%; text-align:left; gap:12px; padding:12px 0; border:0; border-bottom:1px solid #334c6b; border-radius:0; color:#dbe9fa; background:none; font:inherit; font-size:13px; }
+.app .station-departures-box .mini-dep-row:last-child { border-bottom:0; }
+.app .mini-dep-view,.app .dep-time-col small { color:#a9bdd8; font-size:12px; }
+.app .map-feed-freshness { color:#b8cbe1; font-size:12px; line-height:1.5; margin:8px 0 0; }
 .app .station-details-col { padding:14px; margin-bottom:10px; border:1px solid #344a63; border-radius:14px; background:#172334; }
 .app .station-name { color:#deebfb; font-size:15px; white-space:normal; }
 .app .station-node.current .station-details-col { background:#2b402c; border-color:#97ba70; }

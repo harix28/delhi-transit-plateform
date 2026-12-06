@@ -14,7 +14,7 @@
     if (data.synthetic) return 'Demo fleet · simulated';
     if (!data.available) {
       return ({missing_key: 'Live GPS is not configured', unauthorized: 'GPS provider access denied',
-        timeout: 'GPS provider timed out', invalid_feed: 'GPS feed could not be read'})[data.reason] || 'Live GPS temporarily unavailable';
+        timeout: 'GPS provider timed out', rate_limited: 'GPS provider rate limit · waiting to retry', invalid_feed: 'GPS feed could not be read'})[data.reason] || 'Live GPS temporarily unavailable';
     }
     const fresh = (data.vehicles || []).filter(v => !v.stale).length;
     if (!fresh) return data.vehicles?.length ? 'No fresh GPS positions · last reports are outdated' : 'GPS connected · no buses reported';

@@ -43,10 +43,13 @@ def test_live_response_is_normalized_cached_and_counts_down(upstream):
     assert first["predictions"][0]["arrival_time"].endswith("+05:30")
     assert calls[0][1]["headers"] == {"x-api-key": "test-eta-key"}
     assert calls[0][1]["follow_redirects"] is False
-    clock[0] += 6
+    clock[0] += 0.5
+    provider.get_etas("2449")
+    assert len(calls) == 1
+    clock[0] += 5.5
     second = provider.get_etas("2449")
     assert second["predictions"][0]["minutes"] == 1.9
-    assert len(calls) == 1
+    assert len(calls) == 2
 
 
 def test_stale_positions_and_negative_or_invalid_etas_are_excluded(upstream):
@@ -84,6 +87,45 @@ def test_vehicle_predictions_use_the_vehicle_endpoint(upstream):
     result = provider.get_etas("BUS1", vehicle=True)
     assert calls[0][0].endswith("/eta-calculator/bus/etas")
     assert result["predictions"][0]["stop_id"] == "2449"
+
+
+def test_one_second_eta_refresh_respects_provider_retry_after(upstream, monkeypatch):
+    _, calls, clock = upstream
+    def limited(url, **kwargs):
+        calls.append(url)
+        return httpx.Response(429, headers={"Retry-After": "3"})
+    monkeypatch.setattr(provider.httpx, "get", limited)
+    assert provider.get_etas("2449")["reason"] == "rate_limited"
+    for offset in (1, 2, 2.99):
+        clock[0] = NOW + offset
+        provider.get_etas("2449")
+    assert len(calls) == 1
+    clock[0] = NOW + 3
+    provider.get_etas("2449")
+    assert len(calls) == 2
+
+
+def test_simultaneous_eta_callers_share_one_upstream_request(upstream, monkeypatch):
+    import threading
+    _, calls, _ = upstream
+    entered, release = threading.Event(), threading.Event()
+    def slow(url, **kwargs):
+        calls.append(url)
+        entered.set()
+        assert release.wait(3)
+        return httpx.Response(200, json=stop_payload())
+    monkeypatch.setattr(provider.httpx, "get", slow)
+    worker = threading.Thread(target=lambda: provider.get_etas("2449"))
+    worker.start()
+    try:
+        assert entered.wait(3)
+        assert provider.get_etas("2449")["reason"] == "busy"
+        assert len(calls) == 1
+    finally:
+        release.set()
+        worker.join(3)
+    assert provider.get_etas("2449")["available"]
+    assert len(calls) == 1
 
 
 def test_documented_absolute_timestamp_format_is_supported_without_claiming_freshness(upstream):

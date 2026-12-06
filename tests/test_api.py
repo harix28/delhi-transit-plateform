@@ -197,6 +197,19 @@ def test_live_feed_conditional_requests(client, monkeypatch):
     assert client.get("/vehicles", headers={"If-None-Match": first.headers["etag"]}).status_code == 200
 
 
+def test_unchanged_provider_report_is_not_resent_but_freshness_changes_are(client, monkeypatch):
+    from src import live
+    sample = {"source": "Test", "available": True, "synthetic": False,
+              "revision": "unchanged-provider-payload", "fetched_at": 100,
+              "feed_timestamp": 90, "vehicles": [{"id":"bus", "stale":False}]}
+    monkeypatch.setattr(live, "get_vehicles", lambda: sample)
+    first = client.get("/vehicles")
+    sample["fetched_at"] += 1
+    assert client.get("/vehicles", headers={"If-None-Match": first.headers["etag"]}).status_code == 304
+    sample["vehicles"][0]["stale"] = True
+    assert client.get("/vehicles", headers={"If-None-Match": first.headers["etag"]}).status_code == 200
+
+
 def test_crowding_uses_selected_route_time_and_reports_coverage(client):
     result = client.get("/crowding/route/R1", params={"depart":"2026-11-20T02:30:00Z"}).json()
     assert result["half_hour"] == 16

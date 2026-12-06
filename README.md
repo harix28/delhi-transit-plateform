@@ -35,7 +35,7 @@ Demo fixtures contain 20 stops, eight illustrative routes in both directions and
 - Direct and bounded one-transfer bus journeys on GTFS, with an 800 m access-walking limit.
 - Fastest or comfortable ranking among searched candidates; no global-optimum guarantee.
 - Historical segment crowding, with explicit unknown stretches, coverage and sample confidence.
-- Real GPS positions when provider access is configured. Browser checks every two seconds; shared upstream checks default to ten seconds. Marker animation does not increase GPS precision.
+- Real GPS positions when provider access is configured. Browser checks every second; shared upstream checks default to one second. Open stop arrival predictions also check every second, with shared requests for the same stop. Provider rate limits and slow responses can delay new data. Marker animation does not increase GPS precision.
 - Approved Transport Stack ETA predictions in stop explorer, separate from the timetable; stale data is excluded. A separate optional provider bus planner is available through the planner selector. Its static results are labelled timetable estimates and do not carry local crowding scores.
 - No fabricated departures. If a timetable exists but has no matching service, the planner returns no journey. Without a timetable, journey timing is labelled estimated.
 - Straight-line walking, heuristic ticket-trip grouping, uniform stop-time offsets, assumed capacity and unvalidated real-data uplift remain limitations.

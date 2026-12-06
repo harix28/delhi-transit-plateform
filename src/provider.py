@@ -9,12 +9,14 @@ import time
 from zoneinfo import ZoneInfo
 
 import httpx
+from src.http_retry import retry_delay
 
 ORIGIN = "https://dts-backend.transportstack.in"
 IST = ZoneInfo("Asia/Kolkata")
 _cache = OrderedDict()
 _lock = threading.Lock()
 _slots = threading.BoundedSemaphore(4)
+_inflight = set()
 
 
 def _request(path, params, key_name, ttl=20):
@@ -30,10 +32,16 @@ def _request(path, params, key_name, ttl=20):
         if cached and now - cached[0] < cached[1]:
             _cache.move_to_end(cache_key)
             return cached[2:]
+        if cache_key in _inflight:
+            return cached[2:] if cached else (None, "busy", None)
+        _inflight.add(cache_key)
     if not _slots.acquire(blocking=False):
+        with _lock:
+            _inflight.discard(cache_key)
         return None, "busy", None
     try:
         fetched = time.time()
+        failure_ttl = 5
         try:
             response = httpx.get(ORIGIN + path, params=params, headers={"x-api-key": key},
                                  timeout=8, follow_redirects=False)
@@ -41,6 +49,7 @@ def _request(path, params, key_name, ttl=20):
                 result = (None, "access_denied", fetched)
             elif response.status_code == 429:
                 result = (None, "rate_limited", fetched)
+                failure_ttl = retry_delay(response.headers.get("Retry-After"), time.time())
             elif response.status_code != 200:
                 result = (None, "upstream_unavailable", fetched)
             elif len(response.content) > 2_000_000:
@@ -56,12 +65,17 @@ def _request(path, params, key_name, ttl=20):
         except (httpx.HTTPError, ValueError):
             result = (None, "upstream_unavailable", fetched)
         with _lock:
-            _cache[cache_key] = (fetched, ttl if result[1] is None else 5, *result)
+            # Successful refresh cadence is measured from request start. Rate
+            # limits are measured from receipt, so Retry-After is never shortened.
+            _cache[cache_key] = (fetched if result[1] is None else time.time(),
+                                 ttl if result[1] is None else failure_ttl, *result)
             _cache.move_to_end(cache_key)
             while len(_cache) > 128:
                 _cache.popitem(last=False)
         return result
     finally:
+        with _lock:
+            _inflight.discard(cache_key)
         _slots.release()
 
 
@@ -116,7 +130,7 @@ def _prediction(row, route, fetched, updated, now):
 def get_etas(identifier, *, vehicle=False):
     path = "/api/serviceset/eta-calculator/" + ("bus/etas" if vehicle else "stop/etas")
     payload, reason, fetched = _request(path, {"vehicle_id" if vehicle else "stop_id": identifier},
-                                        "TRANSPORTSTACK_ETA_API_KEY")
+                                        "TRANSPORTSTACK_ETA_API_KEY", ttl=1)
     result = {"available": payload is not None, "reason": reason, "source": "Transport Stack ETA",
               "fetched_at": fetched, "predictions": [], "synthetic": False}
     if payload is None:
