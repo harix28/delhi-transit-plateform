@@ -1472,7 +1472,7 @@ async function nearby(lat, lon) {
       card.className = 'clean-nearby-stop-card';
       card.innerHTML = `
         <div class="stop-card-main">
-          <div class="stop-icon-col">🚏</div>
+          <div class="stop-icon-col">${window.TransitUI?.stopIcon || '🚏'}</div>
           <div class="stop-info-col">
             <h3 class="stop-clean-name">${s.name}</h3>
             <span class="stop-clean-dist">📍 ~${distLabel} away</span>
@@ -2281,6 +2281,7 @@ planButton.onclick = async () => {
       `;
 
       card.innerHTML = html;
+      window.TransitUI?.enhanceJourneyCard(card);
       const detail = element('details', ''); detail.className = 'journey-details';
       detail.onclick = event => event.stopPropagation();
       detail.append(element('summary', 'Schedule & crowding details'));

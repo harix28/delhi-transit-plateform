@@ -29,7 +29,7 @@ Demo fixtures contain 20 stops, eight illustrative routes in both directions and
 
 ## Features and limits
 
-- Compact dark interface throughout the planner, cost calculator, nearby stops, profile, saved stops, help, stop picker, departure explorer and bus tracker. A shared header, neutral surfaces and restrained mint accents keep the journey form prominent. Optional calculator and profile controls expand on demand; route cards keep transfer details visible with schedule/crowding diagnostics in a disclosure. The map uses compact bus markers until zoomed in or filtered by route. Larger-text and reduced-motion preferences remain available in Profile.
+- Compact dark interface throughout the planner, cost calculator, nearby stops, profile, saved stops, help, stop picker, departure explorer and bus tracker. A shared header, carbon-dark surfaces, electric-lime accents and a bundled Manrope typeface keep the journey form prominent. A dedicated booking card and tracking/fare shortcuts give the home screen a consistent visual hierarchy. Optional calculator and profile controls expand on demand; route cards keep transfer details visible with schedule/crowding diagnostics in a disclosure. The map uses compact bus markers until zoomed in or filtered by route. Larger-text and reduced-motion preferences remain available in Profile.
 - A separate **Trip cost** screen compares estimated adult fares for direct buses and journeys with one bus change. Each boarding is priced separately. Distance-entry mode supports mixed AC/Non-AC legs, 1–20 adults and a doubled return estimate without requiring route data. Route estimates use map geometry rather than official fare stages; concessions and special-service fares are excluded.
 - Profile settings work for guests: home/work stop shortcuts, journey and walking preferences, larger text and reduced animations. These settings, saved stops and recent searches stay on the device. The five main tabs are Plan, Trip cost, Live map, Nearby and Profile; saved stops are available from Profile. Extra planner controls are under Journey options.
 - Direct and bounded one-transfer bus journeys on GTFS, with an 800 m access-walking limit.
@@ -80,3 +80,5 @@ Times without offsets are interpreted as Asia/Kolkata. Raw route IDs and public 
 ## Credits
 
 Uses FastAPI, Uvicorn, pandas, NumPy, PyArrow, SQLite, PyYAML, HTTPX, GTFS Realtime bindings, Leaflet and OpenStreetMap. Transit data: Delhi Transport Stack. Record team contributions and AI assistance accurately before submission. Dependencies and transit datasets retain their own licences/terms; select an explicit project source-code licence before calling the repository open-source.
+
+The bundled Manrope font is distributed under the SIL Open Font License; see `frontend/fonts/OFL.txt`.
